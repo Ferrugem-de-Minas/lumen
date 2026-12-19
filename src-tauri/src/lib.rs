@@ -12,6 +12,7 @@ pub mod settings;
 pub mod shell_env;
 pub mod sso;
 pub mod terminal;
+pub mod updater;
 pub mod util;
 pub mod watch;
 
@@ -559,6 +560,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let config_dir = app.path().app_config_dir().unwrap_or_else(|_| PathBuf::from(".lumen"));
             let cache_dir = app.path().app_cache_dir().unwrap_or_else(|_| config_dir.join("cache"));
@@ -584,6 +586,7 @@ pub fn run() {
                 forwards: Default::default(),
                 config_dir,
             });
+            updater::start(&handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -650,6 +653,11 @@ pub fn run() {
             app_info,
             frontend_log,
         ])
-        .run(tauri::generate_context!())
-        .expect("erro ao iniciar o Lumen");
+        .build(tauri::generate_context!())
+        .expect("erro ao iniciar o Lumen")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                updater::install_on_exit(app);
+            }
+        });
 }
