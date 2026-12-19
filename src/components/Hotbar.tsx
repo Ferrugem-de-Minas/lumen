@@ -1,3 +1,4 @@
+import logo from "../assets/logo.svg";
 import { LayoutGrid, Settings, ShieldCheck, ShieldAlert } from "lucide-react";
 import { contextLabel, setState, useStore } from "../store";
 import { openCluster } from "../actions";
@@ -28,11 +29,7 @@ export function Hotbar() {
   return (
     <nav className="hotbar" aria-label="Clusters">
       <div className="logo" title="Lumen">
-        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
-          <circle cx="16" cy="16" r="11" fill="none" stroke="url(#lg)" strokeWidth="3.2" />
-          <polygon points="16,10.5 20.8,13.25 20.8,18.75 16,21.5 11.2,18.75 11.2,13.25" fill="#5eead4" />
-          <defs><linearGradient id="lg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#a5b4fc" /><stop offset="1" stopColor="#6366f1" /></linearGradient></defs>
-        </svg>
+        <img src={logo} width={26} height={26} alt="" draggable={false} />
       </div>
       <button className={`hot-btn ${view === "catalog" ? "on" : ""}`} title="Catálogo de clusters" onClick={() => setState({ view: "catalog", detail: null })}>
         <LayoutGrid size={18} />
