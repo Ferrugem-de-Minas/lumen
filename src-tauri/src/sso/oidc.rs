@@ -91,6 +91,10 @@ pub fn pkce() -> Pkce {
 }
 
 pub fn http_client(profile: &SsoProfile) -> AppResult<reqwest::Client> {
+    Ok(client_builder(profile)?.build()?)
+}
+
+fn client_builder(profile: &SsoProfile) -> AppResult<reqwest::ClientBuilder> {
     let mut b = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .user_agent(concat!("lumen/", env!("CARGO_PKG_VERSION")));
@@ -101,7 +105,7 @@ pub fn http_client(profile: &SsoProfile) -> AppResult<reqwest::Client> {
             b = b.add_root_certificate(cert);
         }
     }
-    Ok(b.build()?)
+    Ok(b)
 }
 
 pub fn normalize_issuer(issuer: &str) -> String {
@@ -166,6 +170,55 @@ pub fn scope_string(scopes: &[String]) -> String {
         }
     }
     v.join(" ")
+}
+
+/// Escopos que o Lumen acrescenta por conveniência; o login funciona sem eles.
+const OPTIONAL_SCOPES: [&str; 3] = ["profile", "email", "offline_access"];
+
+/// A RFC 6749 manda `invalid_scope`, mas o Keycloak antigo responde
+/// `invalid_request` com "Invalid scopes: ...".
+pub fn is_scope_error(error: &str, description: &str) -> bool {
+    error == "invalid_scope" || description.to_lowercase().contains("invalid scope")
+}
+
+/// O provedor recusa escopos antes de mostrar a tela de login, redirecionando com o erro.
+/// Na dúvida (rede, resposta inesperada) responde que não recusou e o login segue normal.
+async fn scopes_refused(http: &reqwest::Client, meta: &ProviderMetadata, profile: &SsoProfile, redirect_uri: &str, scopes: Vec<String>) -> bool {
+    let profile = SsoProfile { scopes, ..profile.clone() };
+    let Ok(url) = authorization_url(meta, &profile, redirect_uri, &random_string(32), &random_string(32), &pkce().challenge) else {
+        return false;
+    };
+    let Ok(resp) = http.get(url).send().await else { return false };
+    let Some(target) = resp.headers().get("location").and_then(|l| l.to_str().ok()) else { return false };
+    let Ok(target) = url::Url::parse(target) else { return false };
+    let get = |k: &str| target.query_pairs().find(|(n, _)| n == k).map(|(_, v)| v.into_owned()).unwrap_or_default();
+    target.as_str().starts_with(redirect_uri) && is_scope_error(&get("error"), &get("error_description"))
+}
+
+/// Escopos do perfil que o cliente aceita. Tira os opcionais recusados; se a recusa for de um
+/// escopo pedido de propósito (ex.: groups), devolve erro dizendo qual.
+pub async fn accepted_scopes(meta: &ProviderMetadata, profile: &SsoProfile, redirect_uri: &str) -> AppResult<Vec<String>> {
+    let http = client_builder(profile)?.redirect(reqwest::redirect::Policy::none()).build()?;
+    if !scopes_refused(&http, meta, profile, redirect_uri, profile.scopes.clone()).await {
+        return Ok(profile.scopes.clone());
+    }
+    let mut accepted = vec![];
+    let mut required = vec![];
+    for s in scope_string(&profile.scopes).split(' ') {
+        if s == "openid" || !scopes_refused(&http, meta, profile, redirect_uri, vec![s.to_string()]).await {
+            accepted.push(s.to_string());
+        } else if !OPTIONAL_SCOPES.contains(&s) {
+            required.push(s.to_string());
+        }
+    }
+    if !required.is_empty() {
+        return Err(AppError::msg(format!(
+            "sso: o cliente {} não aceita o escopo {}. Remova-o do perfil (Configurações → Login SSO) ou libere-o no Keycloak, na aba Client scopes",
+            profile.client_id,
+            required.join(", ")
+        )));
+    }
+    Ok(accepted)
 }
 
 async fn token_request(
@@ -290,4 +343,57 @@ mod tests {
     fn scope_always_has_openid_once() {
         assert_eq!(scope_string(&["email".into(), "openid".into(), " ".into()]), "openid email");
     }
+
+    /// Provedor falso que só aceita `openid` e `profile` e responde como o Keycloak antigo.
+    async fn provider() -> ProviderMetadata {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let endpoint = format!("{base}/auth");
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = l.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = sock.read(&mut buf).await.unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let url = url::Url::parse(&format!("http://x{}", req.split_whitespace().nth(1).unwrap())).unwrap();
+                let scope = url.query_pairs().find(|(k, _)| k == "scope").unwrap().1.into_owned();
+                let head = if scope.split(' ').all(|s| ["openid", "profile"].contains(&s)) {
+                    "HTTP/1.1 200 OK".to_string()
+                } else {
+                    let d = scope.replace(' ', "+");
+                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:8000/?error=invalid_request&error_description=Invalid+scopes%3A+{d}")
+                };
+                let _ = sock.write_all(format!("{head}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()).await;
+            }
+        });
+        serde_json::from_value(serde_json::json!({
+            "issuer": base, "authorization_endpoint": endpoint, "token_endpoint": endpoint, "jwks_uri": endpoint
+        }))
+        .unwrap()
+    }
+
+    async fn accepted(scopes: &[&str]) -> AppResult<Vec<String>> {
+        let profile = SsoProfile { scopes: scopes.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+        accepted_scopes(&provider().await, &profile, "http://localhost:8000").await
+    }
+
+    #[tokio::test]
+    async fn drops_only_refused_optional_scopes() {
+        assert_eq!(accepted(&["openid", "profile", "email"]).await.unwrap(), ["openid", "profile"]);
+        assert_eq!(accepted(&["openid", "profile"]).await.unwrap(), ["openid", "profile"]);
+    }
+
+    #[tokio::test]
+    async fn refused_required_scope_is_named() {
+        let e = accepted(&["openid", "email", "groups"]).await.unwrap_err().to_string();
+        assert!(e.contains("não aceita o escopo groups."), "{e}");
+    }
+
+    #[test]
+    fn recognizes_scope_errors() {
+        assert!(is_scope_error("invalid_scope", ""));
+        assert!(is_scope_error("invalid_request", "Invalid scopes: openid email"));
+        assert!(!is_scope_error("invalid_request", "Missing parameter: code_challenge"));
+    }
+
 }

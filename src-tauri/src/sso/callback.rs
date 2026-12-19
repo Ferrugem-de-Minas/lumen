@@ -81,7 +81,7 @@ pub async fn wait_for_code(listeners: Vec<TcpListener>, expected_state: String) 
                         page("Login recusado", &html_escape(&format!("{err}: {desc}")), false),
                         Some(Err(AppError::msg(format!(
                             "sso: o provedor recusou o login: {err} {desc}{}",
-                            if err == "invalid_scope" {
+                            if crate::sso::oidc::is_scope_error(err, &desc) {
                                 ". Algum escopo do perfil não está liberado no cliente do Keycloak (aba Client scopes); remova-o do perfil ou adicione-o no cliente"
                             } else if err == "unauthorized_client" || desc.contains("redirect") {
                                 ". Confira o Client ID e se http://localhost:PORTA está em Valid redirect URIs no Keycloak"

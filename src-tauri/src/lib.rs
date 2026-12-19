@@ -470,7 +470,8 @@ pub fn import_kubelogin_profile(store: &SettingsStore, context_id: &str) -> AppR
     let profile = match existing {
         Some(p) => p,
         None => {
-            let mut scopes = vec!["openid".to_string(), "profile".to_string(), "email".to_string()];
+            // Só o que o kubelogin pede: o cliente pode recusar qualquer escopo a mais.
+            let mut scopes = vec!["openid".to_string()];
             for s in &k.extra_scopes {
                 if !scopes.contains(s) {
                     scopes.push(s.clone());

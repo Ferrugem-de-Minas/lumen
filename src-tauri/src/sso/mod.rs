@@ -244,11 +244,23 @@ impl SsoManager {
                 tracing::warn!("provedor não anuncia PKCE S256; tentando mesmo assim");
             }
         }
+        let redirect_uri = format!("http://localhost:{}", profile.redirect_port);
+        let mut adjusted = profile.clone();
+        adjusted.scopes = oidc::accepted_scopes(&meta, profile, &redirect_uri).await?;
+        if adjusted.scopes != profile.scopes {
+            tracing::info!("escopos aceitos pelo cliente: {:?} (o perfil pedia {:?})", adjusted.scopes, profile.scopes);
+            // A renovação do token usa os mesmos escopos, então o perfil guarda os aceitos.
+            self.settings.update(|s| {
+                if let Some(p) = s.sso_profiles.iter_mut().find(|p| p.id == profile.id) {
+                    p.scopes = adjusted.scopes.clone();
+                }
+            })?;
+        }
+        let profile = &adjusted;
         let pk = oidc::pkce();
         let state = oidc::random_string(32);
         let nonce = oidc::random_string(32);
         let listeners = callback::bind(profile.redirect_port).await?;
-        let redirect_uri = format!("http://localhost:{}", profile.redirect_port);
         let url = oidc::authorization_url(&meta, profile, &redirect_uri, &state, &nonce, &pk.challenge)?;
         // Se o navegador não abrir, o login continua esperando: a interface mostra o link
         // para o usuário abrir à mão (o kubelogin faz o mesmo imprimindo a URL).
