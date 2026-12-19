@@ -1,0 +1,133 @@
+# Lumen — IDE desktop para Kubernetes (Tauri)
+
+Um "Lens" reescrito em **Tauri 2 + Rust + React**, com interface nova e **login SSO
+(Keycloak / OIDC)** pronto. Binário pequeno, sem Electron, e o acesso ao cluster feito
+em Rust com [kube-rs](https://kube.rs).
+
+![Visão geral](docs/screenshots/visao-geral.png)
+
+## O que tem
+
+- **Catálogo de clusters**: lê `$KUBECONFIG`, `~/.kube/config` e arquivos/pastas extras;
+  cada contexto vira um card (como no Lens). Apelido, cor, fixar na barra lateral, colar kubeconfig.
+- **Login SSO com Keycloak** (detalhes abaixo): login no navegador do sistema, renovação
+  automática do token, logout, tela de login opcional ao abrir o app.
+- **Plugins exec** do kubeconfig funcionam direto: kubelogin/oidc-login, `aws eks get-token`,
+  `gke-gcloud-auth-plugin`, kubelogin do Azure, e `auth-provider: oidc` legado.
+  O app lê o PATH do shell de login (como o Lens) e pausa as reconexões depois de 3 falhas
+  de autenticação, para um kubelogin não abrir abas em sequência (lógica do Freelens).
+- **Recursos**: Workloads, Configuração, Rede, Armazenamento, RBAC e **CRDs** (descobertos
+  por discovery), em tabelas com **watch em tempo real**, busca, ordenação, seleção em lote
+  e menu de ações. Seletor de namespaces (um ou vários).
+- **Detalhes** em painel lateral: visão geral por tipo (pod, workload, nó, service, configmap,
+  secret com revelar/copiar, cronjob, ingress), YAML e eventos.
+- **Ações**: editar YAML (com detecção de conflito por `resourceVersion`), criar a partir de YAML
+  (server-side apply, vários documentos), excluir, escalar, reiniciar rollout, disparar CronJob,
+  suspender/retomar, cordon/uncordon, drain.
+- **Dock inferior** com abas: **logs** em streaming (filtro, níveis coloridos, execução anterior,
+  baixar log completo), **shell no pod**, **shell no nó** (pod privilegiado com `nsenter`) e
+  **terminal local** já apontando para o cluster (o `kubectl` usa o mesmo token do SSO).
+- **Port-forward** de pods e services (a cada conexão o pod é escolhido de novo, então sobrevive
+  a rollout), com lista dos forwards ativos.
+- **Helm**: releases (values, manifest, notas, histórico com rollback, desinstalar, atualizar
+  values), repositórios, busca e instalação de charts.
+- **Métricas** pelo metrics-server: visão geral do cluster (uso vs. requests/limits), CPU e
+  memória por nó e por pod.
+- **Paleta de comandos** (Ctrl/⌘+K), tema escuro e claro.
+
+## Login SSO com Keycloak
+
+O fluxo é o mesmo do kubelogin, então um cliente do Keycloak que já serve ao kubelogin
+funciona sem mudar nada:
+
+1. Authorization Code + **PKCE (S256)** no navegador do sistema.
+2. Callback em `http://localhost:8000` (porta configurável). Se o navegador não abrir sozinho,
+   o app mostra o link para abrir ou copiar.
+3. Troca do código, **validação do id_token** (assinatura pelo JWKS, issuer, audience, nonce).
+4. O token vigente vai para um arquivo `0600` usado como `tokenFile` pelo kube-rs, pelo
+   terminal e pelo Helm. Um laço renova o token antes de vencer (refresh token, incluindo
+   rotação do Keycloak); se a sessão acabou, o app pede login de novo.
+5. Logout encerra a sessão no Keycloak (`end_session_endpoint` com o refresh token).
+
+Como ligar um cluster ao SSO:
+
+- **Se o kubeconfig já usa kubelogin**: no card do cluster, clique em **Usar SSO**. O app cria
+  o perfil a partir dos argumentos `--oidc-issuer-url`, `--oidc-client-id`, `--oidc-extra-scope`
+  e liga o contexto a ele. O kubeconfig não é alterado.
+- **Manual**: Configurações → Login SSO → Novo perfil. Issuer `https://HOST/realms/REALM`,
+  client id igual ao `--oidc-client-id` do apiserver. Depois, no card do cluster, ⚙ → Autenticação SSO.
+- Em Configurações dá para marcar **pedir login ao abrir o app**.
+
+Configuração esperada no Keycloak (cliente usado pelo cluster):
+
+| Campo | Valor |
+| --- | --- |
+| Client authentication | Off (público) — ou On com client secret no perfil |
+| Standard flow | On |
+| Valid redirect URIs | `http://localhost:8000` e `http://localhost:8000/*` |
+| PKCE (Advanced) | S256 (recomendado) |
+| Client scopes | `groups` (mapper Group Membership, `full.path` off) se o RBAC usa grupos |
+
+E no apiserver: `--oidc-issuer-url`, `--oidc-client-id`, `--oidc-username-claim`
+(ex.: `preferred_username`), `--oidc-groups-claim=groups` e, se o Keycloak usa CA interna,
+`--oidc-ca-file`.
+
+## Rodar
+
+Pré-requisitos: Rust estável, Node 20+, e no Linux `libwebkit2gtk-4.1-dev librsvg2-dev
+libayatana-appindicator3-dev`. Opcional: `helm` e `kubectl` no PATH.
+
+```bash
+npm install
+npm run tauri dev        # desenvolvimento
+npm run tauri build      # instalador para o sistema atual (.dmg, .msi, .deb/.AppImage)
+```
+
+O workflow `.github/workflows/build.yml` gera instaladores de macOS, Windows e Linux pelo
+GitHub Actions (Run workflow).
+
+## Testes
+
+```bash
+npm test                                   # status de pods, formatação (vitest)
+cargo test --manifest-path src-tauri/Cargo.toml   # PKCE (RFC 7636), kubelogin, kubeconfig, quantidades
+```
+
+**Ponta a ponta com Keycloak real**: `e2e/setup.sh` sobe Keycloak 26 (HTTPS) e um
+kube-apiserver 1.33 com OIDC em Docker, cria o realm, o cliente, o grupo e o usuário de teste.
+Depois:
+
+```bash
+E2E_DIR=.e2e cargo run --manifest-path src-tauri/Cargo.toml --example e2e_keycloak
+```
+
+O teste faz, sem interface: importa o perfil de um contexto kubelogin, faz login (preenchendo
+o formulário do Keycloak), confere que o apiserver vê `oidc:albert` no grupo `oidc:k8s-admins`,
+lista/escala/reinicia deployments, aplica YAML, edita com resourceVersion, dispara CronJob,
+faz discovery de CRDs, recebe evento de watch, roda `kubectl` e `helm` com o kubeconfig
+temporário, espera o token vencer e confirma o refresh, e por fim o logout.
+
+## Arquitetura
+
+```
+src-tauri/src/
+  sso/          OIDC: discovery, PKCE, callback em localhost, JWKS, refresh, logout
+  kubeconfig.rs descoberta de contextos, tipos de auth, parser do kubelogin
+  cluster.rs    clientes kube-rs por contexto, token do SSO, backoff de auth
+  resources.rs  CRUD genérico (DynamicObject), apply, scale, restart, drain, cronjob
+  watch.rs      watches em lote para a interface
+  logs.rs       logs em streaming
+  terminal.rs   exec em pod, shell no nó, terminal local (PTY)
+  portforward.rs, metrics.rs, helm.rs, shell_env.rs, settings.rs
+src/            React + TypeScript (Vite), xterm.js, CodeMirror 6, lucide
+```
+
+Configurações e sessões ficam na pasta de configuração do sistema
+(`~/Library/Application Support/dev.lumen.k8s`, `%APPDATA%\dev.lumen.k8s`,
+`~/.config/dev.lumen.k8s`), com arquivos de token em `0600`, como o kubelogin faz.
+
+## Origem
+
+Partes do comportamento foram portadas do Lens e do Freelens (MIT); veja
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). "Lens" é marca da Mirantis, por isso o nome
+Lumen (troque em `src-tauri/tauri.conf.json`).

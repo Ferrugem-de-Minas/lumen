@@ -1,0 +1,34 @@
+import { ExternalLink, Network, Square } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { useStore } from "../store";
+import { stopForward } from "../actions";
+import { Button, Empty } from "../components/ui";
+
+export function PortForwardsView() {
+  const ctx = useStore((s) => s.active);
+  const forwards = useStore((s) => s.forwards.filter((f) => f.context === ctx));
+  return (
+    <div className="view scroll">
+      <div className="view-head"><div><h1>Port forwards</h1><div className="sub">{forwards.length} ativos neste cluster</div></div></div>
+      {!forwards.length && (
+        <Empty icon={<Network size={28} />} title="Nenhum port-forward ativo">
+          Abra um pelos detalhes de um Service ou de um Pod (clique numa porta).
+        </Empty>
+      )}
+      <div className="stack">
+        {forwards.map((f) => (
+          <div key={f.id} className="pf-card">
+            <Network size={16} />
+            <div>
+              <div className="strong">{f.kind}/{f.name}:{f.remotePort}</div>
+              <div className="small dim">{f.namespace} · <span className="mono">{f.url}</span></div>
+            </div>
+            <div className="spacer" />
+            <Button size="sm" icon={<ExternalLink size={13} />} onClick={() => openUrl(f.url)}>Abrir</Button>
+            <Button size="sm" variant="danger" icon={<Square size={12} />} onClick={() => stopForward(f.id)}>Parar</Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

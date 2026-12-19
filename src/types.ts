@@ -1,0 +1,191 @@
+export type AuthKind =
+  | { type: "exec"; command: string; plugin: string; kubelogin: KubeloginOidc | null }
+  | { type: "oidcAuthProvider"; issuerUrl: string | null; clientId: string | null }
+  | { type: "authProvider"; name: string }
+  | { type: "token" }
+  | { type: "tokenFile" }
+  | { type: "clientCertificate" }
+  | { type: "basic" }
+  | { type: "none" };
+
+export interface KubeloginOidc {
+  issuerUrl: string;
+  clientId: string;
+  clientSecret: string | null;
+  extraScopes: string[];
+  listenPort: number | null;
+}
+
+export interface ContextInfo {
+  id: string;
+  name: string;
+  file: string;
+  cluster: string;
+  server: string | null;
+  user: string | null;
+  namespace: string | null;
+  auth: AuthKind;
+  error: string | null;
+  alias: string | null;
+  color: string | null;
+  pinned: boolean;
+  ssoProfile: string | null;
+  isCurrent: boolean;
+}
+
+export interface ClusterStatus {
+  id: string;
+  status: "connected" | "auth_failed" | "sso_login_required" | "offline" | "blocked" | "connecting";
+  version: string | null;
+  platform: string | null;
+  message: string | null;
+  defaultNamespace: string | null;
+}
+
+export interface SsoProfile {
+  id: string;
+  name: string;
+  issuerUrl: string;
+  clientId: string;
+  clientSecret: string | null;
+  scopes: string[];
+  redirectPort: number;
+  caFile: string | null;
+  useIdToken: boolean;
+  extraAuthParams: Record<string, string>;
+}
+
+export interface Claims {
+  sub: string;
+  iss: string;
+  exp: number;
+  name?: string | null;
+  email?: string | null;
+  preferred_username?: string | null;
+  groups?: string[] | null;
+}
+
+export interface SsoStatus {
+  profileId: string;
+  loggedIn: boolean;
+  loggingIn: boolean;
+  user: Claims | null;
+  expiresAt: number | null;
+  refreshExpiresAt: number | null;
+  error: string | null;
+  loginUrl: string | null;
+}
+
+export interface Settings {
+  kubeconfigPaths: string[];
+  ssoProfiles: SsoProfile[];
+  contextSso: Record<string, string>;
+  requireSsoProfile: string | null;
+  pinnedContexts: string[];
+  contextAlias: Record<string, string>;
+  contextColor: Record<string, string>;
+  theme: "dark" | "light" | string;
+  nodeShellImage: string;
+  terminalFontSize: number;
+  logTailLines: number;
+  kubectlPath: string | null;
+  helmPath: string | null;
+}
+
+export interface ResourceRef {
+  group: string;
+  version: string;
+  kind: string;
+  plural: string;
+  namespaced: boolean;
+}
+
+export interface DiscoveredResource extends ResourceRef {
+  verbs: string[];
+}
+
+export interface KObject {
+  apiVersion?: string;
+  kind?: string;
+  metadata: {
+    name: string;
+    namespace?: string;
+    uid: string;
+    creationTimestamp?: string;
+    deletionTimestamp?: string;
+    labels?: Record<string, string>;
+    annotations?: Record<string, string>;
+    ownerReferences?: { kind: string; name: string; uid: string; controller?: boolean }[];
+    resourceVersion?: string;
+    generation?: number;
+  };
+  spec?: any;
+  status?: any;
+  data?: Record<string, string>;
+  [k: string]: any;
+}
+
+export interface Usage {
+  cpu: number;
+  memory: number;
+}
+
+export interface Overview {
+  nodes: number;
+  nodesReady: number;
+  capacity: Usage;
+  allocatable: Usage;
+  requests: Usage;
+  limits: Usage;
+  usage: Usage | null;
+  podsCapacity: number;
+  pods: number;
+  podPhases: Record<string, number>;
+  metricsAvailable: boolean;
+  metricsError: string | null;
+}
+
+export interface ForwardInfo {
+  id: string;
+  context: string;
+  namespace: string;
+  kind: string;
+  name: string;
+  remotePort: number;
+  localPort: number;
+  url: string;
+  connections: number;
+  lastError: string | null;
+}
+
+export interface ApplyResult {
+  kind: string;
+  name: string;
+  namespace: string | null;
+  ok: boolean;
+  message: string | null;
+}
+
+export interface AppInfo {
+  version: string;
+  configDir: string;
+  kubeconfigFiles: string[];
+  kubectl: string | null;
+  helm: string | null;
+  kubelogin: string | null;
+  platform: string;
+}
+
+export interface AppErr {
+  code: string;
+  message: string;
+}
+
+export interface LogOptions {
+  container?: string | null;
+  tailLines?: number | null;
+  previous: boolean;
+  timestamps: boolean;
+  sinceSeconds?: number | null;
+  follow: boolean;
+}

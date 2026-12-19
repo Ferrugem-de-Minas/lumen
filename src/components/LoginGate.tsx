@@ -1,0 +1,35 @@
+import { LogIn } from "lucide-react";
+import { api } from "../api";
+import { useStore } from "../store";
+import { ssoLogin } from "../actions";
+import { Button, Spinner } from "./ui";
+import { LoginLink } from "./LoginLink";
+
+/** Tela de entrada quando o usuário exigiu login SSO para abrir o app. */
+export function LoginGate({ profileId }: { profileId: string }) {
+  const profile = useStore((s) => s.settings?.ssoProfiles.find((p) => p.id === profileId));
+  const st = useStore((s) => s.sso[profileId]);
+  return (
+    <div className="gate">
+      <div className="gate-card">
+        <svg viewBox="0 0 32 32" width="54" height="54" aria-hidden>
+          <circle cx="16" cy="16" r="11" fill="none" stroke="#818cf8" strokeWidth="3.2" />
+          <polygon points="16,10.5 20.8,13.25 20.8,18.75 16,21.5 11.2,18.75 11.2,13.25" fill="#5eead4" />
+        </svg>
+        <h1>Lumen</h1>
+        <p className="dim">Entre com sua conta corporativa para acessar os clusters.</p>
+        {st?.loggingIn ? (
+          <>
+            <div className="row gap6"><Spinner small /> Aguardando o login no navegador…</div>
+            <LoginLink st={st} />
+            <Button variant="ghost" onClick={() => api.ssoCancel(profileId)}>Cancelar</Button>
+          </>
+        ) : (
+          <Button variant="primary" icon={<LogIn size={15} />} onClick={() => ssoLogin(profileId)}>Entrar com {profile?.name ?? "SSO"}</Button>
+        )}
+        {st?.error && <p className="small bad-text gate-err">{st.error}</p>}
+        <p className="small dim mono">{profile?.issuerUrl}</p>
+      </div>
+    </div>
+  );
+}
