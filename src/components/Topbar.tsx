@@ -4,6 +4,7 @@ import { Check, ChevronDown, Command, Layers, Plus, RefreshCw, SquareTerminal, U
 import { contextLabel, setState, useStore } from "../store";
 import { disconnectCluster, loadNamespaces, openCluster, openCreate, openLocalTerminal } from "../actions";
 import { NAV, RESOURCES } from "../catalog";
+import { McpButton } from "../mcp/McpPanel";
 import { Button, IconButton } from "./ui";
 
 function viewTitle(view: string, customKind?: string) {
@@ -47,6 +48,7 @@ export function Topbar() {
         </>
       )}
       <IconButton title={tr("Terminal local", "Local terminal")} onClick={() => openLocalTerminal(inCluster ? ctx ?? null : null)}><SquareTerminal size={15} /></IconButton>
+      <McpButton className="btn ghost sm" />
       <button className="palette-hint" onClick={() => setState({ palette: true })} title={tr("Paleta de comandos", "Command palette")}>
         <Command size={12} /> K
       </button>

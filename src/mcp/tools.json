@@ -1,0 +1,1768 @@
+[
+  {
+    "name": "list_clusters",
+    "description": "Lists the clusters of the kubeconfigs, with nickname, address, login type and connection state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "connect_cluster",
+    "description": "Connects to a cluster and shows it in the window. Depending on the kubeconfig, the browser may open for the user to log in.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id."
+        }
+      },
+      "required": [
+        "cluster"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "disconnect_cluster",
+    "description": "Disconnects from a cluster.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id."
+        }
+      },
+      "required": [
+        "cluster"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "edit_cluster",
+    "description": "Changes how a cluster appears in Lumen and which SSO profile it uses. The kubeconfig is not changed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Empty to use the name."
+        },
+        "color": {
+          "type": "string",
+          "description": "Hexadecimal, such as \"#5b63e6\"; empty for automatic."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Keep it in the side bar."
+        },
+        "sso_profile": {
+          "type": "string",
+          "description": "Id or name of the SSO profile; empty to use the login of the kubeconfig."
+        }
+      },
+      "required": [
+        "cluster"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_kubeconfig",
+    "description": "Adds a kubeconfig file or folder, or saves the text of one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file or folder."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name for the pasted kubeconfig."
+        },
+        "yaml": {
+          "type": "string",
+          "description": "The text of the kubeconfig."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_kubeconfig",
+    "description": "Stops using a kubeconfig file or folder that was added. The file is not deleted. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "As in view_settings."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cluster_overview",
+    "description": "Shows nodes, capacity, requests, limits, usage and pods by phase.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "select_namespaces",
+    "description": "Chooses the namespaces shown in the window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Empty list for all."
+        }
+      },
+      "required": [
+        "namespaces"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_kinds",
+    "description": "Lists every kind of resource of the cluster, including the custom ones, with their API group.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "search": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_resources",
+    "description": "Lists the resources of a kind, with the state of each one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Kind, plural or short name: Pod, deployments, svc, or a custom resource."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "All of them by default."
+        },
+        "selector": {
+          "type": "string",
+          "description": "Label selector, such as app=web,tier!=cache."
+        },
+        "search": {
+          "type": "string",
+          "description": "Only names with this text."
+        },
+        "only_problems": {
+          "type": "boolean",
+          "description": "Only pods, workloads, nodes and events that are not fine."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "(200 by default)."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "view_resource",
+    "description": "Shows the YAML of a resource. The values of Secrets are hidden, only their size is shown.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Kind, plural or short name: Pod, deployments, svc, or a custom resource."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "events": {
+          "type": "boolean",
+          "description": "Also its latest events."
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_events",
+    "description": "Lists the events of a resource, or of a namespace, newest first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "With \"name\", only the events of this resource."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "only_warnings": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "(50 by default)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "resource_usage",
+    "description": "Shows the CPU and memory used by pods or nodes, highest first. Needs the metrics-server.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "of": {
+          "type": "string",
+          "enum": [
+            "pods",
+            "nodes"
+          ]
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "(50 by default)."
+        }
+      },
+      "required": [
+        "of"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "apply_yaml",
+    "description": "Creates or updates resources from YAML, like kubectl apply. Accepts several documents. The user sees the YAML and confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "yaml": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string",
+          "description": "For documents without one."
+        }
+      },
+      "required": [
+        "yaml"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "edit_resource",
+    "description": "Edits the YAML of a resource. The user sees the differences and confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Kind, plural or short name: Pod, deployments, svc, or a custom resource."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "old_text": {
+                "type": "string"
+              },
+              "new_text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "old_text",
+              "new_text"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "Exact excerpts to replace, applied in order. Each old_text must occur only once in the YAML of view_resource."
+        },
+        "yaml": {
+          "type": "string",
+          "description": "The whole new YAML, instead of \"changes\". It cannot have \"‹hidden›\"."
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "set_secret_values",
+    "description": "Changes or creates keys of a Secret. The user types the values in the Lumen window: they are not seen by Claude.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "namespace",
+        "name",
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_resources",
+    "description": "Deletes resources. It cannot be undone. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Kind, plural or short name: Pod, deployments, svc, or a custom resource."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "force": {
+          "type": "boolean",
+          "description": "Do not wait for the pod to finish."
+        }
+      },
+      "required": [
+        "kind",
+        "names"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "scale",
+    "description": "Changes the number of replicas of a Deployment, StatefulSet or ReplicaSet. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "name",
+        "replicas"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "restart_rollout",
+    "description": "Recreates the pods of a Deployment, StatefulSet or DaemonSet gradually. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "run_cronjob",
+    "description": "Runs a CronJob now. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "suspend_cronjob",
+    "description": "Suspends or resumes a CronJob. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "suspend": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "namespace",
+        "name",
+        "suspend"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "set_node_schedulable",
+    "description": "Lets a node receive new pods or not (uncordon and cordon). The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "node": {
+          "type": "string"
+        },
+        "schedulable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "node",
+        "schedulable"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "drain_node",
+    "description": "Marks a node as unschedulable and evicts its pods. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "node": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "view_logs",
+    "description": "Reads the logs of a pod.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "description": "The first one by default."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Latest lines (200 by default)."
+        },
+        "since_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previous": {
+          "type": "boolean",
+          "description": "Of the container before the last restart."
+        },
+        "timestamps": {
+          "type": "boolean"
+        },
+        "search": {
+          "type": "string",
+          "description": "Only lines with this text."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "save_logs",
+    "description": "Saves the whole log of a pod to a file. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string"
+        },
+        "previous": {
+          "type": "boolean"
+        },
+        "timestamps": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the file."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "open_logs",
+    "description": "Opens the live logs of a pod in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "pod"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "run_in_pod",
+    "description": "Runs a command in a container and returns the output. The user sees the command and confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "description": "The first one by default."
+        },
+        "command": {
+          "type": "string",
+          "description": "Runs with sh -c."
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1500,
+          "description": "(60 by default)."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod",
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_tabs",
+    "description": "Lists the tabs of the bottom panel of the window: terminals, logs and editors.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "open_terminal",
+    "description": "Opens a terminal in the window: in a pod, on a node (creates a privileged pod) or on this computer with the kubeconfig of the cluster. The user confirms in the Lumen window when it is on a node.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "where": {
+          "type": "string",
+          "enum": [
+            "pod",
+            "node",
+            "local"
+          ]
+        },
+        "namespace": {
+          "type": "string",
+          "description": "For pod."
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "where"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_terminal",
+    "description": "Reads the latest lines of an open terminal.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tab": {
+          "type": "string",
+          "description": "Id of the tab."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "(60 by default)."
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "type_in_terminal",
+    "description": "Types in an open terminal and returns what appeared afterwards. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tab": {
+          "type": "string",
+          "description": "Id of the tab."
+        },
+        "text": {
+          "type": "string"
+        },
+        "enter": {
+          "type": "boolean",
+          "description": "Press Enter at the end (true by default when there is text)."
+        },
+        "key": {
+          "type": "string",
+          "enum": [
+            "enter",
+            "tab",
+            "escape",
+            "up",
+            "down",
+            "ctrl-c",
+            "ctrl-d"
+          ],
+          "description": "A key to press, after the text."
+        },
+        "wait_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Longest time to wait for the output to stop (10 by default)."
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "close_tab",
+    "description": "Closes a tab of the bottom panel. Closing a terminal ends what is running in it, so the user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tab": {
+          "type": "string",
+          "description": "Id of the tab."
+        }
+      },
+      "required": [
+        "tab"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_port_forwards",
+    "description": "Lists the active port-forwards.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "start_port_forward",
+    "description": "Brings a port of a pod or service to this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pod",
+            "service"
+          ]
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "local_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "A free one by default."
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "name",
+        "port"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "stop_port_forward",
+    "description": "Stops a port-forward.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_releases",
+    "description": "Lists the Helm releases.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "view_release",
+    "description": "Shows the values, manifest, history or notes of a Helm release. Values that look like secrets are hidden.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "release": {
+          "type": "string"
+        },
+        "show": {
+          "type": "string",
+          "enum": [
+            "values",
+            "all_values",
+            "manifest",
+            "history",
+            "notes"
+          ],
+          "description": "(values by default)."
+        }
+      },
+      "required": [
+        "namespace",
+        "release"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "install_chart",
+    "description": "Installs a Helm chart, or upgrades a release. The user sees the values and confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Created if it does not exist."
+        },
+        "release": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string",
+          "description": "repo/name, URL or path. When upgrading, leave it out to use the same one."
+        },
+        "version": {
+          "type": "string",
+          "description": "The latest by default."
+        },
+        "values": {
+          "type": "string",
+          "description": "The whole values YAML. When upgrading, leave it out to keep the current ones."
+        },
+        "value_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "old_text": {
+                "type": "string"
+              },
+              "new_text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "old_text",
+              "new_text"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 50,
+          "description": "When upgrading: exact excerpts of the current values to replace."
+        }
+      },
+      "required": [
+        "namespace",
+        "release"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "rollback_release",
+    "description": "Returns a Helm release to a previous revision. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "release": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "namespace",
+        "release",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "uninstall_release",
+    "description": "Uninstalls a Helm release, with all its resources. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "release": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "release"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_chart_repos",
+    "description": "Lists the Helm chart repositories of this computer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_chart_repo",
+    "description": "Adds a Helm chart repository. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "search_charts",
+    "description": "Searches charts in the added repositories.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "view_chart_values",
+    "description": "Shows the default values of a chart.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "chart": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chart"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_sso_profiles",
+    "description": "Lists the SSO (OIDC) profiles, who is logged in and the clusters that use each one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "save_sso_profile",
+    "description": "Creates or edits an SSO (OIDC) profile. Only the given fields change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name of the profile to edit; leave it out to create."
+        },
+        "name": {
+          "type": "string"
+        },
+        "issuer_url": {
+          "type": "string",
+          "description": "In Keycloak: https://HOST/realms/REALM"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "type_client_secret": {
+          "type": "boolean",
+          "description": "The user types the client secret in the Lumen window. Only for confidential clients."
+        },
+        "remove_client_secret": {
+          "type": "boolean"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "callback_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "ca_file": {
+          "type": "string",
+          "description": "Absolute path of the CA certificate (PEM); empty for none."
+        },
+        "use_id_token": {
+          "type": "boolean"
+        },
+        "extra_parameters": {
+          "type": "object",
+          "description": "Extra parameters of the authorization URL. Replaces the current ones."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "test_sso_profile",
+    "description": "Checks whether the issuer of an SSO profile answers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_sso_profile",
+    "description": "Deletes an SSO profile and its session. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sso_login",
+    "description": "Opens the browser for the user to log in to an SSO profile, and waits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "sso_logout",
+    "description": "Ends the session of an SSO profile. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cancel_sso_login",
+    "description": "Cancels a login in progress.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "import_sso_from_cluster",
+    "description": "Creates an SSO profile from a cluster that uses kubelogin, and links the cluster to it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id."
+        }
+      },
+      "required": [
+        "cluster"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sso_kubeconfig",
+    "description": "Shows the kubeconfig user to use an SSO profile with kubectl outside the app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "description": "Id or name."
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "view_settings",
+    "description": "Shows the preferences, the kubeconfigs in use and the versions and paths of the tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "edit_settings",
+    "description": "Changes the preferences. Only the given ones change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "light"
+          ]
+        },
+        "terminal_font_size": {
+          "type": "integer",
+          "minimum": 9,
+          "maximum": 24
+        },
+        "log_lines": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 100000,
+          "description": "Lines loaded when opening a log."
+        },
+        "node_shell_image": {
+          "type": "string",
+          "description": "Image of the pod used by node terminals."
+        },
+        "helm_path": {
+          "type": "string",
+          "description": "Absolute path of helm; empty to use the one in the PATH."
+        },
+        "login_on_open": {
+          "type": "string",
+          "description": "Id or name of the SSO profile required when the app opens; empty for none."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "open_page",
+    "description": "Shows a page or a resource in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "page": {
+          "type": "string",
+          "description": "catalog, settings, overview, port-forwards, helm-releases, helm-charts, or a kind of resource."
+        },
+        "kind": {
+          "type": "string",
+          "description": "With \"name\", opens the details of the resource."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "undo",
+    "description": "Undoes the last thing asked from the terminal: all consecutive changes with less than a minute between them. It covers preferences, SSO profiles, edited resources, replicas, suspended CronJobs and schedulable nodes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  }
+]

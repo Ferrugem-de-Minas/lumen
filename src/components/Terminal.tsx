@@ -10,6 +10,11 @@ import { useStore, type DockTab } from "../store";
 
 type TermTab = Extract<DockTab, { kind: "terminal" }>;
 
+type Status = "opening" | "open" | "closed";
+
+/** Terminais abertos, por id da aba: é por aqui que o MCP lê e digita. */
+export const openTerminals = new Map<string, { term: XTerm; status: () => Status; write: (data: string) => Promise<void> }>();
+
 function b64ToBytes(b64: string) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -21,7 +26,12 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
   const host = useRef<HTMLDivElement>(null);
   const fit = useRef<FitAddon | null>(null);
   const termId = useRef<string | null>(null);
-  const [status, setStatus] = useState<"opening" | "open" | "closed">("opening");
+  const [status, setStatusState] = useState<Status>("opening");
+  const current = useRef<Status>("opening");
+  const setStatus = (s: Status) => {
+    current.current = s;
+    setStatusState(s);
+  };
   const fontSize = useStore((s) => s.settings?.terminalFontSize ?? 13);
   const theme = useStore((s) => s.settings?.theme ?? "dark");
 
@@ -44,6 +54,11 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
     term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri)));
     term.open(host.current);
     requestAnimationFrame(() => f.fit());
+    openTerminals.set(tab.id, {
+      term,
+      status: () => current.current,
+      write: (data) => (termId.current ? api.termWrite(termId.current, data) : Promise.reject(new Error("the terminal is closed"))),
+    });
     let offData: (() => void) | null = null;
     let offExit: (() => void) | null = null;
     let disposed = false;
@@ -84,6 +99,7 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
     ro.observe(host.current);
     return () => {
       disposed = true;
+      openTerminals.delete(tab.id);
       ro.disconnect();
       d1.dispose();
       d2.dispose();

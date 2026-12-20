@@ -6,6 +6,7 @@ pub mod error;
 pub mod helm;
 pub mod kubeconfig;
 pub mod logs;
+pub mod mcp;
 pub mod mem;
 pub mod metrics;
 pub mod portforward;
@@ -590,6 +591,8 @@ pub fn run() {
                 forwards: Default::default(),
                 config_dir,
             });
+            app.manage(mcp::McpState::default());
+            mcp::start(&handle);
             updater::start(&handle);
             Ok(())
         })
@@ -656,11 +659,16 @@ pub fn run() {
             sso_kubelogin_snippet,
             app_info,
             frontend_log,
+            mcp::mcp_command,
+            mcp::mcp_attention,
+            mcp::mcp_ready,
+            mcp::mcp_reply,
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Lumen")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                mcp::stop();
                 updater::install_on_exit(app);
             }
         });

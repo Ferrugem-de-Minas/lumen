@@ -20,6 +20,7 @@ import { ResourceView } from "./views/ResourceView";
 import { DetailDrawer } from "./views/DetailDrawer";
 import { HelmChartsView, HelmReleasesView } from "./views/HelmViews";
 import { PortForwardsView } from "./views/PortForwardsView";
+import { McpHost } from "./mcp/McpHost";
 import { ssoLoginForActive } from "./views/helpers";
 
 export default function App() {
@@ -46,6 +47,7 @@ export default function App() {
       </main>
       <CommandPalette />
       <Modals />
+      <McpHost />
       <Toasts />
     </div>
   );

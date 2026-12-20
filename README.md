@@ -77,6 +77,33 @@ And on the apiserver: `--oidc-issuer-url`, `--oidc-client-id`, `--oidc-username-
 (e.g. `preferred_username`), `--oidc-groups-claim=groups` and, if Keycloak uses an internal CA,
 `--oidc-ca-file`.
 
+## Using it from the terminal (MCP)
+
+While it is open, Lumen handles requests from [Claude Code](https://claude.com/claude-code) in the terminal. Register it once:
+
+```bash
+claude mcp add --scope user lumen -- lumen mcp
+```
+
+With the AppImage, replace the second `lumen` with the path to the file; the **Claude** button shows the ready-made
+command. Then just ask: "find out why the checkout pods keep restarting".
+
+- When the app is closed, the tools say that it needs to be opened.
+- It covers the whole app: clusters, kubeconfigs, resources, YAML, logs, terminals, port-forward, Helm, metrics, SSO
+  profiles and preferences.
+- **Waits for your confirmation in the Lumen window:** changing or deleting resources, scaling, draining nodes, running
+  commands in pods, and installing, rolling back or removing Helm releases. It shows the cluster and what changes.
+- **You type new Secret values and passwords in the app window**, never in the conversation.
+- **Undo** covers Lumen's own data (kubeconfigs, SSO profiles, preferences), not what changed in the cluster.
+- The **Claude** button shows what was done, with **Undo** for the whole request. What you changed afterwards stays
+  as you left it. The history disappears when the app closes.
+- Claude receives what it asks for. Values of Secrets, tokens and keys are first replaced by `‹hidden›`; a secret in
+  an ordinary place, such as a log, may get through.
+- Communication goes through a local socket (`$XDG_RUNTIME_DIR/lumen.sock`) that only your user can access. It
+  doesn't open a network port.
+
+The tool names and their replies to Claude are always in English. The code is in `src-tauri/src/mcp.rs` and `src/mcp/`; the tools are described in `tools.json`.
+
 ## Running
 
 Requirements: stable Rust, Node 20+, and on Linux `libwebkit2gtk-4.1-dev librsvg2-dev

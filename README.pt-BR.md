@@ -76,6 +76,34 @@ E no apiserver: `--oidc-issuer-url`, `--oidc-client-id`, `--oidc-username-claim`
 (ex.: `preferred_username`), `--oidc-groups-claim=groups` e, se o Keycloak usa CA interna,
 `--oidc-ca-file`.
 
+## Uso pelo terminal (MCP)
+
+Enquanto está aberto, o Lumen atende pedidos do [Claude Code](https://claude.com/claude-code) do terminal. Cadastre uma vez:
+
+```bash
+claude mcp add --scope user lumen -- lumen mcp
+```
+
+No AppImage, troque o segundo `lumen` pelo caminho do arquivo; o botão **Claude** mostra o comando pronto. Depois é
+só pedir: "descubra por que os pods do checkout ficam reiniciando".
+
+- Com o app fechado, as ferramentas avisam que é preciso abrir.
+- Cobre o app inteiro: clusters, kubeconfigs, recursos, YAML, logs, terminais, port-forward, Helm, métricas, perfis
+  de SSO e preferências.
+- **Espera a sua confirmação na janela do Lumen:** mudar ou excluir recursos, escalar, drenar nós, rodar comandos em
+  pods e instalar, voltar ou remover releases do Helm. Ela mostra o cluster e o que muda.
+- **Valores novos de Secrets e senhas são digitados na janela do app**, nunca na conversa.
+- O **Desfazer** vale para os dados do Lumen (kubeconfigs, perfis de SSO, preferências), não para o que mudou no
+  cluster.
+- O botão **Claude** mostra o que foi feito, com **Desfazer** para o pedido inteiro. O que você mudou depois fica
+  como você deixou. O histórico some quando o app fecha.
+- O Claude recebe o que pedir. Valores de Secrets, tokens e chaves viram `‹hidden›` antes; um segredo num lugar
+  comum, como um log, pode passar.
+- A comunicação passa por um soquete local (`$XDG_RUNTIME_DIR/lumen.sock`) que só o seu usuário acessa. Não abre
+  porta de rede.
+
+Os nomes das ferramentas e as respostas para o Claude são sempre em inglês. O código está em `src-tauri/src/mcp.rs` e `src/mcp/`; as ferramentas estão descritas em `tools.json`.
+
 ## Rodar
 
 Pré-requisitos: Rust estável, Node 20+, e no Linux `libwebkit2gtk-4.1-dev librsvg2-dev
