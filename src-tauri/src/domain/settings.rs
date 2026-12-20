@@ -62,6 +62,8 @@ pub struct Settings {
     pub log_tail_lines: i64,
     pub kubectl_path: Option<String>,
     pub helm_path: Option<String>,
+    /// contexto (id) -> pods e workloads no monitor de pods, como "Kind/namespace/nome".
+    pub watched_pods: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for Settings {
@@ -80,6 +82,7 @@ impl Default for Settings {
             log_tail_lines: 500,
             kubectl_path: None,
             helm_path: None,
+            watched_pods: BTreeMap::new(),
         }
     }
 }

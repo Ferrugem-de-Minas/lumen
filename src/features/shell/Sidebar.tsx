@@ -25,6 +25,7 @@ export function Sidebar() {
   const customRef = useStore((s) => s.customRef);
   const apiRes = useStore((s) => (active ? s.apiResources[active] ?? [] : []));
   const forwards = useStore((s) => s.forwards.filter((f) => f.context === active).length);
+  const unseen = useStore((s) => (active ? s.unseenAlerts[active] ?? 0 : 0));
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState("");
 
@@ -68,6 +69,7 @@ export function Sidebar() {
               {open && items.map((i) => (
                 <button key={i.id} className={`side-item ${view === i.id ? "on" : ""}`} onClick={() => navigate(i.id)}>
                   {i.title}
+                  {i.id === "pod-monitor" && unseen > 0 && <span className="count alert" title={tr(`${unseen} alertas novos`, `${unseen} new alerts`)}>{unseen}</span>}
                 </button>
               ))}
               {open && g.title === tr("Rede", "Network") && (

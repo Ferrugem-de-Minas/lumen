@@ -1,6 +1,6 @@
 import { tr } from "../../lib/i18n";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Ban, CirclePlay, FileCode2, Network, Pause, RotateCcw, ScrollText, SquareTerminal, Trash2, Waves } from "lucide-react";
+import { ArrowUpDown, Ban, BellOff, BellRing, CirclePlay, FileCode2, Network, Pause, RotateCcw, ScrollText, SquareTerminal, Trash2, Waves } from "lucide-react";
 import { api } from "../../api";
 import { errMessage } from "../../api/gateway";
 import { handleError } from "../../services/sso";
@@ -9,6 +9,7 @@ import { startForward } from "../../services/forwards";
 import { setState, toast } from "../../state/store";
 import type { KObject, ResourceRef } from "../../api/types";
 import { confirm } from "../../services/confirm";
+import { entryFor, isWatched, toggleWatch } from "../../services/monitor";
 
 export interface ObjAction {
   id: string;
@@ -101,6 +102,14 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
         out.push({ id: "pf", label: `Port-forward ${p.port}`, icon: <Network size={s} />, run: () => setState({ modal: { kind: "forward", payload: { ctx, namespace: ns, kind: "service", name, ports: o.spec.ports.map((x: any) => x.port) } } }) });
       break;
     }
+  }
+  const watch = entryFor(ref.kind, o);
+  if (watch) {
+    const on = isWatched(ctx, watch);
+    out.push({
+      id: "monitor", label: on ? tr("Parar de monitorar", "Stop monitoring") : tr("Monitorar", "Monitor"), icon: on ? <BellOff size={s} /> : <BellRing size={s} />,
+      run: () => toggleWatch(ctx, watch).catch((e) => handleError(e)),
+    });
   }
   out.push({ id: "edit", label: tr("Editar YAML", "Edit YAML"), icon: <FileCode2 size={s} />, run: () => openEditor(ctx, ref, o) });
   out.push({

@@ -380,6 +380,110 @@
     }
   },
   {
+    "name": "watch_pods",
+    "description": "Adds or removes pods and workloads in the pod monitor of a cluster: a dashboard with their status and metrics. While the app is open, it tells the user when they break, restart, stop being ready, get close to the memory limit or get warning events.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Pod",
+                  "Deployment",
+                  "StatefulSet",
+                  "DaemonSet"
+                ],
+                "description": "A workload covers all its pods, including the new ones of each rollout."
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "namespace",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Pod",
+                  "Deployment",
+                  "StatefulSet",
+                  "DaemonSet"
+                ],
+                "description": "A workload covers all its pods, including the new ones of each rollout."
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "namespace",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "view_pod_monitor",
+    "description": "Shows the pod monitor of a cluster: what is watched, the status, restarts, CPU and memory of each pod, and the recent alerts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "alerts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300,
+          "description": "How many recent alerts to show (30 by default)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "apply_yaml",
     "description": "Creates or updates resources from YAML, like kubectl apply. Accepts several documents. The user sees what would change in each resource, simulated by the cluster, and confirms in the Lumen window.",
     "inputSchema": {
@@ -1730,7 +1834,7 @@
         },
         "page": {
           "type": "string",
-          "description": "catalog, settings, overview, port-forwards, helm-releases, helm-charts, or a kind of resource."
+          "description": "catalog, settings, overview, pod-monitor, port-forwards, helm-releases, helm-charts, or a kind of resource."
         },
         "kind": {
           "type": "string",

@@ -21,6 +21,8 @@ import { DetailDrawer } from "./features/resources/DetailDrawer";
 import { HelmChartsView, HelmReleasesView } from "./features/helm/HelmViews";
 import { PortForwardsView } from "./features/forwards/PortForwardsView";
 import { McpHost } from "./mcp/McpHost";
+import { MonitorHost } from "./features/monitor/MonitorHost";
+import { PodMonitorView } from "./features/monitor/PodMonitorView";
 import { ssoLoginForActive } from "./services/sso";
 
 export default function App() {
@@ -48,6 +50,7 @@ export default function App() {
       <CommandPalette />
       <Modals />
       <McpHost />
+      <MonitorHost />
       <Toasts />
     </div>
   );
@@ -78,6 +81,8 @@ function Content() {
   switch (view) {
     case "overview":
       return <OverviewView />;
+    case "pod-monitor":
+      return <PodMonitorView />;
     case "helm-releases":
       return <HelmReleasesView />;
     case "helm-charts":

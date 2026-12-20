@@ -37,6 +37,10 @@ The interface follows the system language: Portuguese or English.
   values), repositories, chart search and installation.
 - **Metrics** through metrics-server: cluster overview (usage vs. requests/limits), CPU and
   memory per node and per pod.
+- **Pod monitor**: choose pods, Deployments, StatefulSets or DaemonSets (**Monitor** in the actions menu, or
+  **Cluster → Pod monitor**) and see their status, restarts, CPU and memory against the limits in one dashboard.
+  While the app is open, on any page, Lumen notifies you when a watched pod breaks (CrashLoopBackOff, OOMKilled,
+  ImagePullBackOff...), restarts, stops being ready, gets close to its memory limit or gets a warning event.
 - **Command palette** (Ctrl/⌘+K), dark and light themes.
 
 ## SSO login with Keycloak
