@@ -301,7 +301,7 @@ export function UsageBar({ used, total, fmt }: { used?: number; total: number; f
   const p = total ? Math.min(100, (used / total) * 100) : 0;
   const tone = p > 90 ? "bad" : p > 70 ? "warn" : "ok";
   return (
-    <span className="usage" title={`${fmt(used)} de ${fmt(total)}`}>
+    <span className="usage" title={tr(`${fmt(used)} de ${fmt(total)}`, `${fmt(used)} of ${fmt(total)}`)}>
       <span className="usage-track"><span className={`usage-fill ${tone}`} style={{ width: `${p}%` }} /></span>
       <span className="mono small">{Math.round(p)}%</span>
     </span>
