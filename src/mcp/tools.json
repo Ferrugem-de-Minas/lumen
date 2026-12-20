@@ -381,7 +381,7 @@
   },
   {
     "name": "apply_yaml",
-    "description": "Creates or updates resources from YAML, like kubectl apply. Accepts several documents. The user sees the YAML and confirms in the Lumen window.",
+    "description": "Creates or updates resources from YAML, like kubectl apply. Accepts several documents. The user sees what would change in each resource, simulated by the cluster, and confirms in the Lumen window.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -507,7 +507,7 @@
   },
   {
     "name": "delete_resources",
-    "description": "Deletes resources. It cannot be undone. The user confirms in the Lumen window.",
+    "description": "Deletes resources. It cannot be undone. The user confirms in the Lumen window, which also lists what the cluster deletes along with them.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1274,7 +1274,7 @@
   },
   {
     "name": "rollback_release",
-    "description": "Returns a Helm release to a previous revision. The user confirms in the Lumen window.",
+    "description": "Returns a Helm release to a previous revision. The user sees what changes in the resources and confirms in the Lumen window.",
     "inputSchema": {
       "type": "object",
       "properties": {

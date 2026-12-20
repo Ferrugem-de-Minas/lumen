@@ -77,8 +77,13 @@ impl Helm {
         self.run(&a, None).await
     }
 
-    pub async fn manifest(&self, ns: &str, release: &str) -> AppResult<String> {
-        self.run(&["get", "manifest", release, "-n", ns], None).await
+    pub async fn manifest(&self, ns: &str, release: &str, revision: Option<i64>) -> AppResult<String> {
+        let revision = revision.map(|r| r.to_string());
+        let mut a = vec!["get", "manifest", release, "-n", ns];
+        if let Some(r) = &revision {
+            a.extend(["--revision", r]);
+        }
+        self.run(&a, None).await
     }
 
     pub async fn history(&self, ns: &str, release: &str) -> AppResult<Value> {

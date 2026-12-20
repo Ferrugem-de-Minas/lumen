@@ -92,9 +92,12 @@ command. Then just ask: "find out why the checkout pods keep restarting".
 - It covers the whole app: clusters, kubeconfigs, resources, YAML, logs, terminals, port-forward, Helm, metrics, SSO
   profiles and preferences.
 - **Waits for your confirmation in the Lumen window:** changing or deleting resources, scaling, draining nodes, running
-  commands in pods, and installing, rolling back or removing Helm releases. It shows the cluster and what changes.
+  commands in pods, and installing, rolling back or removing Helm releases. It shows the cluster and what
+  changes: the lines that change in each resource, and what is deleted along with it.
 - **You type new Secret values and passwords in the app window**, never in the conversation.
-- **Undo** covers Lumen's own data (kubeconfigs, SSO profiles, preferences), not what changed in the cluster.
+- **Undo** covers Lumen's own data (kubeconfigs, SSO profiles, preferences) and, in the cluster, edited resources,
+  replicas, Secret values, suspended CronJobs and nodes that stopped receiving pods. Applied YAML, deletions, restarts,
+  commands and Helm are not undone.
 - The **Claude** button shows what was done, with **Undo** for the whole request. What you changed afterwards stays
   as you left it. The history disappears when the app closes.
 - Claude receives what it asks for. Values of Secrets, tokens and keys are first replaced by `‹hidden›`; a secret in

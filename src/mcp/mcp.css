@@ -44,6 +44,23 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.mcp-yaml {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.mcp-yaml > span {
+  display: block;
+}
+.mcp-out {
+  color: var(--bad);
+  background: var(--bad-soft);
+}
+.mcp-in {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
 .mcp-ask .mcp-from {
   color: var(--text-3);
   font-size: 12px;

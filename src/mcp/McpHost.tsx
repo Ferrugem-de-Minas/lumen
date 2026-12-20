@@ -5,6 +5,29 @@ import { questions, startMcp, type Question } from "./bridge";
 import { handlers } from "./handle";
 import "./mcp.css";
 
+const isYaml = (item: string) => item.includes("\n") && /^[-+]?\s*(- )?[\w./-]+:( |$)/m.test(item);
+
+/** YAML com letra de largura fixa. Numa diferença, o que sai e o que entra ganham cor. */
+function Yaml({ text }: { text: string }) {
+  const lines = text.split("\n");
+  // Uma linha de título pode vir antes. Um YAML comum também tem linhas com "- ".
+  const start = /^( {2}|[-+] )/.test(lines[0]) ? 0 : 1;
+  const isDiff = lines.slice(start).every((l) => /^( {2}|[-+] )/.test(l));
+  const head = isDiff || / · /.test(lines[0]) ? start : 0;
+  return (
+    <>
+      {lines.slice(0, head).join("\n")}
+      <span className="mcp-yaml">
+        {lines.slice(head).map((l, i) => (
+          <span key={i} className={isDiff ? { "-": "mcp-out", "+": "mcp-in" }[l[0]] : undefined}>
+            {l || " "}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** Atende o MCP enquanto o app está aberto e mostra as confirmações em qualquer tela. */
 export function McpHost() {
   useEffect(() => startMcp(handlers), []);
@@ -38,7 +61,7 @@ function Ask({ question }: { question: Question }) {
         {question.items.length > 0 && (
           <ul>
             {question.items.map((item, i) => (
-              <li key={i}>{item}</li>
+              <li key={i}>{isYaml(item) ? <Yaml text={item} /> : item}</li>
             ))}
           </ul>
         )}

@@ -167,9 +167,9 @@ async fn res_replace_yaml(st: S<'_>, id: String, res: ResourceRef, namespace: Op
 }
 
 #[tauri::command]
-async fn res_apply_yaml(st: S<'_>, id: String, yaml: String, namespace: Option<String>) -> AppResult<Vec<resources::ApplyResult>> {
+async fn res_apply_yaml(st: S<'_>, id: String, yaml: String, namespace: Option<String>, dry_run: Option<bool>) -> AppResult<Vec<resources::ApplyResult>> {
     let (c, ns) = st.clusters.client_and_ns(&id).await?;
-    resources::apply_yaml(c, &yaml, namespace.as_deref().filter(|n| !n.is_empty()).unwrap_or(&ns)).await
+    resources::apply_yaml(c, &yaml, namespace.as_deref().filter(|n| !n.is_empty()).unwrap_or(&ns), dry_run.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -334,8 +334,8 @@ async fn helm_values(st: S<'_>, id: String, namespace: String, release: String, 
     helm_for(&st, &id).await?.values(&namespace, &release, all).await
 }
 #[tauri::command]
-async fn helm_manifest(st: S<'_>, id: String, namespace: String, release: String) -> AppResult<String> {
-    helm_for(&st, &id).await?.manifest(&namespace, &release).await
+async fn helm_manifest(st: S<'_>, id: String, namespace: String, release: String, revision: Option<i64>) -> AppResult<String> {
+    helm_for(&st, &id).await?.manifest(&namespace, &release, revision).await
 }
 #[tauri::command]
 async fn helm_history(st: S<'_>, id: String, namespace: String, release: String) -> AppResult<Value> {

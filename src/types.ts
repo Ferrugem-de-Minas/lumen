@@ -164,6 +164,10 @@ export interface ApplyResult {
   namespace: string | null;
   ok: boolean;
   message: string | null;
+  /** Só na simulação: o documento pedido, o recurso de agora e como ele ficaria. */
+  doc?: string;
+  before?: string;
+  after?: string;
 }
 
 export interface AppInfo {

@@ -91,10 +91,12 @@ só pedir: "descubra por que os pods do checkout ficam reiniciando".
 - Cobre o app inteiro: clusters, kubeconfigs, recursos, YAML, logs, terminais, port-forward, Helm, métricas, perfis
   de SSO e preferências.
 - **Espera a sua confirmação na janela do Lumen:** mudar ou excluir recursos, escalar, drenar nós, rodar comandos em
-  pods e instalar, voltar ou remover releases do Helm. Ela mostra o cluster e o que muda.
+  pods e instalar, voltar ou remover releases do Helm. Ela mostra o cluster e o que muda:
+  as linhas que mudam em cada recurso e o que é excluído junto.
 - **Valores novos de Secrets e senhas são digitados na janela do app**, nunca na conversa.
-- O **Desfazer** vale para os dados do Lumen (kubeconfigs, perfis de SSO, preferências), não para o que mudou no
-  cluster.
+- O **Desfazer** vale para os dados do Lumen (kubeconfigs, perfis de SSO, preferências) e, no cluster, para recursos
+  editados, réplicas, valores de Secrets, CronJobs suspensos e nós que pararam de receber pods. YAML aplicado,
+  exclusões, reinícios, comandos e Helm não são desfeitos.
 - O botão **Claude** mostra o que foi feito, com **Desfazer** para o pedido inteiro. O que você mudou depois fica
   como você deixou. O histórico some quando o app fecha.
 - O Claude recebe o que pedir. Valores de Secrets, tokens e chaves viram `‹hidden›` antes; um segredo num lugar

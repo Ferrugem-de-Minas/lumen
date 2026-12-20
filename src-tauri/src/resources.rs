@@ -169,10 +169,36 @@ pub struct ApplyResult {
     pub namespace: Option<String>,
     pub ok: bool,
     pub message: Option<String>,
+    /// Só na simulação: o documento pedido, o recurso de agora e como ele ficaria.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+
+/// O recurso sem o que o cluster preenche sozinho, para comparar duas versões.
+fn comparable(o: &DynamicObject) -> AppResult<String> {
+    let mut v = slim(serde_json::to_value(o).unwrap_or(Value::Null));
+    if let Some(obj) = v.as_object_mut() {
+        obj.remove("status");
+        if let Some(meta) = obj.get_mut("metadata").and_then(Value::as_object_mut) {
+            for k in ["resourceVersion", "uid", "generation", "creationTimestamp", "selfLink"] {
+                meta.remove(k);
+            }
+            if let Some(a) = meta.get_mut("annotations").and_then(Value::as_object_mut) {
+                // Cópia inteira do recurso, que traria os valores dos Secrets.
+                a.remove("kubectl.kubernetes.io/last-applied-configuration");
+            }
+        }
+    }
+    Ok(serde_yaml::to_string(&v)?)
 }
 
 /// Aplica um ou vários documentos YAML com server-side apply (como `kubectl apply --server-side`).
-pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResult<Vec<ApplyResult>> {
+/// Com `dry_run`, o cluster só calcula o resultado e nada é gravado.
+pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str, dry_run: bool) -> AppResult<Vec<ApplyResult>> {
     let discovery = Discovery::new(client.clone()).run().await?;
     let mut docs: Vec<serde_yaml::Value> = vec![];
     for doc in serde_yaml::Deserializer::from_str(yaml) {
@@ -183,6 +209,7 @@ pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResu
     }
     let mut out = vec![];
     for v in docs {
+        let doc = if dry_run { Some(serde_yaml::to_string(&v)?) } else { None };
         let obj: DynamicObject = serde_yaml::from_value(v)?;
         let tm = obj.types.clone().ok_or_else(|| AppError::msg(crate::i18n::tr("Documento sem apiVersion/kind", "Document without apiVersion/kind")))?;
         let name = obj.metadata.name.clone().unwrap_or_default();
@@ -191,7 +218,7 @@ pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResu
             None => (String::new(), tm.api_version.clone()),
         };
         let gvk = GroupVersionKind::gvk(&group, &version, &tm.kind);
-        let mut res = ApplyResult { kind: tm.kind.clone(), name: name.clone(), namespace: None, ok: false, message: None };
+        let mut res = ApplyResult { kind: tm.kind.clone(), name: name.clone(), namespace: None, ok: false, message: None, doc, before: None, after: None };
         let Some((ar, caps)) = discovery.resolve_gvk(&gvk) else {
             res.message = Some(crate::trf!("Tipo {}/{} não existe no cluster", "The type {}/{} doesn't exist in the cluster", tm.api_version, tm.kind));
             out.push(res);
@@ -204,9 +231,25 @@ pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResu
         } else {
             Api::all_with(client.clone(), &ar)
         };
-        let pp = PatchParams::apply(FIELD_MANAGER).force();
+        let mut pp = PatchParams::apply(FIELD_MANAGER).force();
+        if dry_run {
+            pp = pp.dry_run();
+            match api.get_opt(&name).await {
+                Ok(o) => res.before = o.as_ref().map(comparable).transpose()?,
+                Err(e) => {
+                    res.message = Some(crate::error::message_of(&AppError::from(e)));
+                    out.push(res);
+                    continue;
+                }
+            }
+        }
         match api.patch(&name, &pp, &Patch::Apply(&obj)).await {
-            Ok(_) => res.ok = true,
+            Ok(o) => {
+                res.ok = true;
+                if dry_run {
+                    res.after = Some(comparable(&o)?);
+                }
+            }
             Err(e) => res.message = Some(crate::error::message_of(&AppError::from(e))),
         }
         out.push(res);
@@ -395,6 +438,18 @@ mod tests {
     fn row(group: &str, kind: &str, obj: Value) -> Value {
         let r = ResourceRef { group: group.into(), version: "v1".into(), kind: kind.into(), plural: "x".into(), namespaced: true };
         to_row(serde_json::from_value(obj).unwrap(), &r)
+    }
+
+    #[test]
+    fn comparable_leaves_out_what_the_cluster_fills_in() {
+        let o: DynamicObject = serde_json::from_value(json!({
+            "apiVersion": "v1", "kind": "Secret",
+            "metadata": {"name": "s", "uid": "u", "resourceVersion": "9", "generation": 2, "creationTimestamp": "2026-01-01T00:00:00Z",
+                "managedFields": [{"manager": "m"}], "annotations": {"a": "b", "kubectl.kubernetes.io/last-applied-configuration": "segredo"}},
+            "data": {"k": "dg=="}, "status": {"x": 1}
+        })).unwrap();
+        let v: Value = serde_yaml::from_str(&comparable(&o).unwrap()).unwrap();
+        assert_eq!(v, json!({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "s", "annotations": {"a": "b"}}, "data": {"k": "dg=="}}));
     }
 
     #[test]

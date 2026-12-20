@@ -111,6 +111,7 @@ async fn main() {
         client.clone(),
         "apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w1\nspec:\n  size: 3\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: from-lumen\ndata:\n  a: b\n",
         "dev",
+        false,
     )
     .await
     .unwrap();
@@ -140,7 +141,7 @@ async fn main() {
         let wn2 = wname.clone();
         tokio::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            let _ = resources::apply_yaml(c2, &format!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {wn2}\n"), "dev").await;
+            let _ = resources::apply_yaml(c2, &format!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {wn2}\n"), "dev", false).await;
         });
         let got = tokio::time::timeout(std::time::Duration::from_secs(20), async {
             while let Some(Ok(ev)) = stream.next().await {

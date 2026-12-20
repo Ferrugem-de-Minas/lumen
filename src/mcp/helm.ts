@@ -3,6 +3,7 @@ import { tr } from "../lib/i18n";
 import { contextLabel } from "../store";
 import { HIDDEN, type Args, type Handler } from "./bridge";
 import { clusterOf, diff, hideYaml, replaceParts } from "./cluster";
+import { rollbackPreview } from "./preview";
 
 const releaseOf = async (ctx: string, a: Args) => (await api.helmList(ctx, a.namespace)).find((r) => r.name === a.release);
 
@@ -59,7 +60,7 @@ export const helmTools: Record<string, Handler> = {
     const history = await api.helmHistory(c.id, a.namespace, a.release);
     const to = history.find((h) => Number(h.revision) === a.revision);
     if (!to) throw new Error(`revision not found; there is: ${history.map((h) => h.revision).join(", ")}`);
-    await call.confirm(tr(`Voltar "${a.release}" para a revisão ${a.revision}?`, `Return "${a.release}" to revision ${a.revision}?`), [`${contextLabel(c)} · ${a.namespace}`, `${to.chart} · ${to.description}`], tr("Voltar", "Roll back"));
+    await call.confirm(tr(`Voltar "${a.release}" para a revisão ${a.revision}?`, `Return "${a.release}" to revision ${a.revision}?`), [`${contextLabel(c)} · ${a.namespace}`, `${to.chart} · ${to.description}`, await rollbackPreview(c.id, a.namespace, a.release, a.revision)], tr("Voltar", "Roll back"));
     await api.helmRollback(c.id, a.namespace, a.release, a.revision);
     call.done(tr(`"${a.release}" voltou para a revisão ${a.revision}`, `"${a.release}" returned to revision ${a.revision}`));
     return `returned to revision ${a.revision}`;

@@ -35,7 +35,16 @@ vi.mock("@tauri-apps/api/core", () => ({
       }
       case "res_scale": return void (db.objects[key].spec.replicas = a.replicas);
       case "res_delete": return void delete db.objects[key];
-      case "res_apply_yaml": return [{ kind: "ConfigMap", name: "x", namespace: "dev", ok: !a.yaml.includes("bad"), message: "nope" }];
+      case "res_list": {
+        if (a.res.kind === "Ingress") throw { code: "forbidden", message: "forbidden" };
+        return structuredClone(Object.values(db.objects).filter((o) => o.kind === a.res.kind && (!a.namespace || o.metadata.namespace === a.namespace)));
+      }
+      case "res_apply_yaml": {
+        const r = { kind: "ConfigMap", name: "x", namespace: "dev", ok: !a.yaml.includes("bad"), message: "nope" };
+        return a.dryRun ? [{ ...r, doc: a.yaml, before: "data:\n  a: 1\n", after: a.yaml }] : [r];
+      }
+      case "helm_manifest": return `kind: Secret\ndata:\n  key: ${a.revision === 1 ? "b2xk" : "bmV3"}\n  same: eHl6\n---\nkind: Deployment\nreplicas: ${a.revision ?? 2}\n`;
+      case "helm_history": return [{ revision: 1, chart: "web-0.9.0", description: "Install" }, { revision: 2, chart: "web-1.0.0", description: "Upgrade" }];
       case "app_info": return { version: "1", configDir: "/c", kubeconfigFiles: [] };
       case "helm_list": return [{ name: "web", namespace: "dev", chart: "web-1.0.0", revision: "2", status: "deployed" }];
       case "helm_values": return "replicas: 2\nadminPassword: hunter22\n";
@@ -49,6 +58,7 @@ const { api } = await import("../api");
 const { setState } = await import("../store");
 const { handlers } = await import("./handle");
 const { diff, hideYaml } = await import("./cluster");
+const { applyPreview } = await import("./preview");
 const { DECLINED, history, run, testCall } = await import("./bridge");
 const go = (name: string, args: any = {}, call = testCall()) => run(handlers, name, args, call);
 
@@ -129,6 +139,46 @@ it("helm muda só o trecho pedido e mantém o segredo de verdade", async () => {
 
 it("falha ao aplicar vira erro com o motivo", async () => {
   await expect(go("apply_yaml", { yaml: "bad" })).rejects.toThrow("failed: nope");
+});
+
+it("aplicar mostra só o que muda, e não pergunta quando nada muda", async () => {
+  const call = testCall();
+  await go("apply_yaml", { yaml: "data:\n  a: 2\n" }, call);
+  expect(call.asked[0]).toContain("- ");
+  expect(call.asked[0]).toContain("  a: 2");
+  const same = testCall();
+  expect(await go("apply_yaml", { yaml: "data:\n  a: 1\n" }, same)).toContain("nothing changed");
+  expect(same.asked).toEqual([]);
+});
+
+it("excluir avisa o que vai junto, pela cadeia de donos", async () => {
+  const add = (kind: string, name: string, uid: string, ...owners: string[]) =>
+    (db.objects[`${kind}/dev/${name}`] = { kind, metadata: { name, namespace: "dev", uid, resourceVersion: "1", ownerReferences: owners.map((o) => ({ uid: o })) } });
+  add("Pod", "web-a-1", "p1", "rs");
+  add("ReplicaSet", "web-a", "rs", "u");
+  add("Pod", "other", "p2", "x");
+  add("ConfigMap", "shared", "cm", "u", "x");
+  const call = testCall();
+  await go("delete_resources", { kind: "deploy", namespace: "dev", names: ["web"] }, call);
+  expect(call.asked[0]).toContain("ReplicaSet (1): web-a\n");
+  expect(call.asked[0]).toContain("Pod (1): web-a-1");
+  expect(call.asked[0]).not.toMatch(/other|shared/);
+  expect(call.asked[0]).toMatch(/: Ingress$/m);
+});
+
+it("voltar uma release mostra a diferença, sem os valores dos Secrets", async () => {
+  const call = testCall();
+  await go("rollback_release", { namespace: "dev", release: "web", revision: 1 }, call);
+  expect(call.asked[0]).toContain("- replicas: 2\n+ replicas: 1");
+  expect(call.asked[0]).toContain("-   key: ‹hidden› #1\n+   key: ‹hidden› #3");
+  expect(call.asked[0]).not.toMatch(/b2xk|bmV3|eHl6/);
+});
+
+it("o valor novo de um Secret aparece, o antigo não", () => {
+  const doc = (v: string) => `kind: Secret\ndata:\n  a: ${v}\n  b: |\n    linha\n    outra\ntype: Opaque\n`;
+  const [text] = applyPreview([{ kind: "Secret", name: "s", namespace: "dev", ok: true, message: null, before: doc("velho"), after: doc("novo") }]);
+  expect(text).toContain("-   a: ‹hidden› #1\n+   a: novo");
+  expect(text).not.toMatch(/velho|linha/);
 });
 
 it("preferências e cluster voltam com desfazer", async () => {

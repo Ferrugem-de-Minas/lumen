@@ -6,6 +6,7 @@ import { tr } from "../lib/i18n";
 import { contextLabel, getState, setState } from "../store";
 import type { ContextInfo, KObject, ResourceRef } from "../types";
 import { HIDDEN, restore, show, type Args, type Call, type Field, type Handler } from "./bridge";
+import { applyPreview, deletedTogether } from "./preview";
 import { clusterOf, diff, essence, eventLine, eventTime, hideSecret, hideYaml, isBad, kinds, line, place, refOf, replaceParts } from "./cluster";
 
 const on = (c: ContextInfo, ns?: string | null) => `${contextLabel(c)}${ns ? ` · ${ns}` : ""}`;
@@ -135,13 +136,17 @@ export const resourceTools: Record<string, Handler> = {
   apply_yaml: async (a, call) => {
     const c = clusterOf(a.cluster);
     if (a.yaml.includes(HIDDEN)) throw new Error(`the YAML has "${HIDDEN}", which is where the app hid a secret; applying it would destroy the real value`);
-    await call.confirm(tr(`Aplicar em "${contextLabel(c)}"?`, `Apply to "${contextLabel(c)}"?`), [...(a.namespace ? [`namespace ${a.namespace}`] : []), a.yaml], tr("Aplicar", "Apply"));
+    // O próprio cluster diz como cada recurso ficaria, sem gravar.
+    const preview = await api.applyYaml(c.id, a.yaml, a.namespace, true);
+    if (!preview.length) return "the YAML has no resources";
+    if (preview.every((r) => r.ok && r.before != null && r.before === r.after)) return "nothing changed: the cluster already has all of this";
+    await call.confirm(tr(`Aplicar em "${contextLabel(c)}"?`, `Apply to "${contextLabel(c)}"?`), applyPreview(preview), tr("Aplicar", "Apply"));
     const results = await api.applyYaml(c.id, a.yaml, a.namespace);
     const text = (r: (typeof results)[number]) => `${r.kind} ${r.namespace ? `${r.namespace}/` : ""}${r.name}`;
     for (const r of results) if (r.ok) call.done(tr(`Aplicado: ${text(r)}`, `Applied: ${text(r)}`));
     const out = results.map((r) => `${text(r)}: ${r.ok ? "applied" : `failed: ${r.message}`}`).join("\n");
     if (results.some((r) => !r.ok)) throw new Error(out);
-    return out || "the YAML has no resources";
+    return out;
   },
 
   edit_resource: async (a, call) => {
@@ -168,10 +173,11 @@ export const resourceTools: Record<string, Handler> = {
     const ns = place(ref, a.namespace);
     const names = [...new Set<string>(a.names)];
     // Um nome errado aparece antes de a pessoa confirmar.
-    await Promise.all(names.map((n) => read(c, ref, ns, n)));
+    const objects = await Promise.all(names.map((n) => read(c, ref, ns, n)));
+    const together = await deletedTogether(c.id, ref, ns, objects);
     await call.confirm(
       names.length === 1 ? tr(`Excluir ${ref.kind} "${names[0]}"?`, `Delete ${ref.kind} "${names[0]}"?`) : tr(`Excluir ${names.length} ${ref.plural}?`, `Delete ${names.length} ${ref.plural}?`),
-      [on(c, ns), ...names, ...(a.force ? [tr("Sem esperar os pods terminarem.", "Without waiting for the pods to finish.")] : []), tr("Isso não pode ser desfeito.", "This can't be undone.")],
+      [on(c, ns), ...names, ...together, ...(a.force ? [tr("Sem esperar os pods terminarem.", "Without waiting for the pods to finish.")] : []), tr("Isso não pode ser desfeito.", "This can't be undone.")],
       tr("Excluir", "Delete"),
     );
     for (const n of names) {

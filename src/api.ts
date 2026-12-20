@@ -41,7 +41,7 @@ export const api = {
     call<string>("res_yaml", { id, res, namespace, name }),
   replaceYaml: (id: string, res: ResourceRef, namespace: string | null | undefined, name: string, yaml: string) =>
     call<KObject>("res_replace_yaml", { id, res, namespace, name, yaml }),
-  applyYaml: (id: string, yaml: string, namespace?: string | null) => call<ApplyResult[]>("res_apply_yaml", { id, yaml, namespace }),
+  applyYaml: (id: string, yaml: string, namespace?: string | null, dryRun = false) => call<ApplyResult[]>("res_apply_yaml", { id, yaml, namespace, dryRun }),
   remove: (id: string, res: ResourceRef, namespace: string | null | undefined, name: string, force = false) =>
     call<void>("res_delete", { id, res, namespace, name, force }),
   scale: (id: string, res: ResourceRef, namespace: string, name: string, replicas: number) =>
@@ -76,7 +76,7 @@ export const api = {
   helmList: (id: string, namespace?: string | null) => call<any[]>("helm_list", { id, namespace }),
   helmStatus: (id: string, namespace: string, release: string) => call<any>("helm_status", { id, namespace, release }),
   helmValues: (id: string, namespace: string, release: string, all: boolean) => call<string>("helm_values", { id, namespace, release, all }),
-  helmManifest: (id: string, namespace: string, release: string) => call<string>("helm_manifest", { id, namespace, release }),
+  helmManifest: (id: string, namespace: string, release: string, revision?: number) => call<string>("helm_manifest", { id, namespace, release, revision }),
   helmHistory: (id: string, namespace: string, release: string) => call<any[]>("helm_history", { id, namespace, release }),
   helmRollback: (id: string, namespace: string, release: string, revision: number) =>
     call<string>("helm_rollback", { id, namespace, release, revision }),
