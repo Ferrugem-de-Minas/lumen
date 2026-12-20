@@ -141,3 +141,8 @@ Configurações e sessões ficam na pasta de configuração do sistema
 Partes do comportamento foram portadas do Lens e do Freelens (MIT); veja
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). "Lens" é marca da Mirantis, por isso o nome
 Lumen (troque em `src-tauri/tauri.conf.json`).
+
+## Licença
+
+MIT (veja [LICENSE](LICENSE)). Os avisos do Lens e do Freelens estão em
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
