@@ -5,6 +5,7 @@ import { tr } from "../lib/i18n";
 import { bytes, cores } from "../lib/format";
 import { alertText, entryKey, lastTermination, podKey, podResources, watchedPods, WATCH_KINDS, type WatchEntry, type WatchKind } from "../lib/monitor";
 import { podReady, podRestarts, podStatus } from "../lib/status";
+import { summary } from "../lib/usage";
 import { changeWatch, watchedEntries } from "../services/monitor";
 import { contextLabel, getState } from "../state/store";
 import { RESOURCES } from "../features/resources/catalog";
@@ -54,6 +55,9 @@ export const monitorTools: Record<string, Handler> = {
     const entries = watchedEntries(c.id);
     if (!entries.length) return "The pod monitor of this cluster is empty. Use watch_pods to add pods or workloads.";
     const out: string[] = [`Watching: ${entries.map(entryKey).join(", ")}`];
+    const minutes = Math.min(60, Math.max(1, Math.round(a.minutes ?? 15)));
+    const history = getState().usageHistory[c.id] ?? {};
+    const since = Date.now() - minutes * 60_000;
     for (const ns of [...new Set(entries.map((e) => e.namespace))]) {
       const mine = entries.filter((e) => e.namespace === ns);
       try {
@@ -66,6 +70,10 @@ export const monitorTools: Record<string, Handler> = {
           const last = lastTermination(p);
           const metrics = u ? ` cpu ${cores(u.cpu)}${usagePct(u.cpu, r.cpuLimit)} memory ${bytes(u.memory)}${usagePct(u.memory, r.memLimit)}` : "";
           out.push(`${podKey(p)} ${podStatus(p).text} ready ${podReady(p)} restarts ${podRestarts(p)}${last ? ` last stop ${last}` : ""}${metrics}`);
+          const recent = (history[podKey(p)] ?? []).filter((x) => x.t >= since);
+          const cpu = summary(recent, "cpu");
+          const mem = summary(recent, "memory");
+          if (cpu && mem) out.push(`  last ${minutes} min (${recent.length} samples): cpu min ${cores(cpu.min)} avg ${cores(cpu.avg)} max ${cores(cpu.max)}, memory min ${bytes(mem.min)} avg ${bytes(mem.avg)} max ${bytes(mem.max)}`);
         }
         if (!usage) out.push(`${ns}: no CPU and memory usage (metrics-server didn't answer)`);
       } catch (e) {

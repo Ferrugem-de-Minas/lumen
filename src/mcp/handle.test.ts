@@ -207,6 +207,15 @@ it("monitor de pods: escolhe pelo terminal, mostra o painel e volta com desfazer
   const board = await go("view_pod_monitor");
   expect(board).toContain("dev/web-1a-x Running ready 1/1 restarts 4");
   expect(board).toContain("No alerts");
+  expect(board).not.toContain("samples");
+  // The history the charts collected comes summed up, for the minutes asked.
+  const now = Date.now();
+  setState({ usageHistory: { c1: { "dev/web-1a-x": [
+    { t: now - 40 * 60_000, cpu: 9, memory: 1 },
+    { t: now - 60_000, cpu: 0.1, memory: 100 * 1024 ** 2 },
+    { t: now - 30_000, cpu: 0.3, memory: 300 * 1024 ** 2 },
+  ] } } });
+  expect(await go("view_pod_monitor", { minutes: 5 })).toContain("last 5 min (2 samples): cpu min 100m avg 200m max 300m, memory min 100.0 MiB avg 200.0 MiB max 300.0 MiB");
   await go("undo");
   expect(db.settings.watchedPods).toEqual({});
 });

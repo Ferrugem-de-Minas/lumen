@@ -38,7 +38,9 @@ A interface segue o idioma do sistema: português ou inglês.
 - **Métricas** pelo metrics-server: visão geral do cluster (uso vs. requests/limits), CPU e
   memória por nó e por pod.
 - **Monitor de pods**: escolha pods, Deployments, StatefulSets ou DaemonSets (**Monitorar** no menu de ações, ou
-  **Cluster → Monitor de pods**) e veja status, reinícios, CPU e memória contra os limites num só painel.
+  **Cluster → Monitor de pods**) e veja status, reinícios, CPU e memória contra os limites num só painel,
+  com gráficos interativos de CPU e memória dos últimos 5 minutos a 1 hora (passe o mouse para ler todos os pods num
+  momento, clique num pod na legenda para escondê-lo).
   Com o app aberto, em qualquer tela, o Lumen avisa quando um pod monitorado quebra (CrashLoopBackOff, OOMKilled,
   ImagePullBackOff...), reinicia, deixa de ficar pronto, chega perto do limite de memória ou recebe um evento de aviso.
 - **Paleta de comandos** (Ctrl/⌘+K), tema escuro e claro.

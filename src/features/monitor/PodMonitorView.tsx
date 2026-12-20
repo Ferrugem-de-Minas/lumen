@@ -13,6 +13,8 @@ import { openLogs, openPodShell } from "../../services/dock";
 import { handleError } from "../../services/sso";
 import { Badge, Button, Empty, IconButton, Spinner } from "../../components/ui";
 import { RESOURCES } from "../resources/catalog";
+import { RANGES, sumSamples, type RangeId, type UsageHistory, type UsageSample } from "../../lib/usage";
+import { clock, seriesColor, Sparkline, UsageChart, type ChartSeries, type Field } from "./UsageChart";
 import type { KObject, Usage } from "../../api/types";
 
 const DEF_OF: Record<WatchKind, string> = { Pod: "pods", Deployment: "deployments", StatefulSet: "statefulsets", DaemonSet: "daemonsets" };
@@ -41,6 +43,11 @@ export function PodMonitorView() {
   const restarts = pods.reduce((n, p) => n + podRestarts(p), 0);
   const cpu = pods.reduce((n, p) => n + (usage[podKey(p)]?.cpu ?? 0), 0);
   const mem = pods.reduce((n, p) => n + (usage[podKey(p)]?.memory ?? 0), 0);
+
+  const hist = useStore((s) => s.usageHistory[ctx] ?? NO_HISTORY);
+  const [range, setRange] = useState<RangeId>("15m");
+  const now = useNow(5000);
+  const from = now - RANGES.find((r) => r.id === range)!.ms;
 
   return (
     <div className="view scroll monitor">
@@ -85,11 +92,13 @@ export function PodMonitorView() {
             <Stat icon={<MemoryStick size={18} />} label={tr("Memória em uso", "Memory in use")} value={noMetrics ? "—" : bytes(mem, 1)} />
           </div>
 
+          {pods.length > 0 && <UsageBoard pods={pods} hist={hist} range={range} onRange={setRange} from={from} to={now} noMetrics={noMetrics} />}
+
           <div className="monitor-body">
             <div className="pod-cards">
               {loading && !pods.length && <div className="pad"><Spinner /></div>}
               {!loading && !pods.length && <Empty title={tr("Nenhum pod encontrado", "No pods found")}>{tr("Os itens do monitor não têm pods agora.", "The items in the monitor have no pods right now.")}</Empty>}
-              {pods.map((p) => <PodCard key={p.metadata.uid} ctx={ctx} pod={p} usage={usage[podKey(p)]} />)}
+              {pods.map((p, i) => <PodCard key={p.metadata.uid} ctx={ctx} pod={p} usage={usage[podKey(p)]} samples={hist[podKey(p)] ?? EMPTY} slot={slotOf(i, pods.length)} from={from} to={now} />)}
             </div>
             <AlertFeed ctx={ctx} alerts={alerts} />
           </div>
@@ -99,7 +108,7 @@ export function PodMonitorView() {
   );
 }
 
-function PodCard({ ctx, pod, usage }: { ctx: string; pod: KObject; usage?: Usage }) {
+function PodCard({ ctx, pod, usage, samples, slot, from, to }: { ctx: string; pod: KObject; usage?: Usage; samples: UsageSample[]; slot: number; from: number; to: number }) {
   const st = podStatus(pod);
   const res = podResources(pod);
   const last = lastTermination(pod);
@@ -117,8 +126,10 @@ function PodCard({ ctx, pod, usage }: { ctx: string; pod: KObject; usage?: Usage
         <span>{age(pod.metadata.creationTimestamp)}</span>
         {pod.spec?.nodeName && <span className="clip" title={pod.spec.nodeName}>{pod.spec.nodeName}</span>}
       </div>
-      <Bar label="CPU" used={usage?.cpu} limit={res.cpuLimit} request={res.cpuRequest} fmt={cores} />
-      <Bar label={tr("Memória", "Memory")} used={usage?.memory} limit={res.memLimit} request={res.memRequest} fmt={(n) => bytes(n, 0)} />
+      <div className="pod-bars">
+        <Bar label="CPU" field="cpu" used={usage?.cpu} limit={res.cpuLimit} request={res.cpuRequest} fmt={cores} samples={samples} slot={slot} from={from} to={to} />
+        <Bar label={tr("Memória", "Memory")} field="memory" used={usage?.memory} limit={res.memLimit} request={res.memRequest} fmt={(n) => bytes(n, 0)} samples={samples} slot={slot} from={from} to={to} />
+      </div>
       {last && <div className="small dim">{tr("Última parada: ", "Last stop: ")}<span className={last === "Completed" ? "" : "bad-text"}>{last}</span></div>}
       <div className="row gap4 pod-actions" onClick={(e) => e.stopPropagation()}>
         <Button size="sm" variant="ghost" icon={<ScrollText size={13} />} onClick={() => openLogs(ctx, pod)}>Logs</Button>
@@ -128,8 +139,10 @@ function PodCard({ ctx, pod, usage }: { ctx: string; pod: KObject; usage?: Usage
   );
 }
 
-/** Usage against the limit, or the request when there is no limit. */
-function Bar({ label, used, limit, request, fmt }: { label: string; used?: number; limit: number; request: number; fmt: (n: number) => string }) {
+/** Usage against the limit, or the request when there is no limit, and how it went lately. */
+function Bar({ label, field, used: current, limit, request, fmt, samples, slot, from, to }: { label: string; field: Field; used?: number; limit: number; request: number; fmt: (n: number) => string; samples: UsageSample[]; slot: number; from: number; to: number }) {
+  const [hover, setHover] = useState<UsageSample | null>(null);
+  const used = hover ? hover[field] : current;
   const max = limit || request;
   const p = used != null && max ? Math.min(100, (used / max) * 100) : 0;
   const tone = p > 90 ? "bad" : p > 70 ? "warn" : "ok";
@@ -139,10 +152,98 @@ function Bar({ label, used, limit, request, fmt }: { label: string; used?: numbe
       <div className="row small">
         <span className="dim">{label}</span>
         <div className="spacer" />
+        {hover && <span className="dim">{clock(hover.t, true)}</span>}
         <span className="mono">{used == null ? "—" : fmt(used)}</span>
         <span className="dim">{max ? `${Math.round(p)}% ${of}` : of}</span>
       </div>
       <div className="meter-track"><div className={`meter-fill ${tone}`} style={{ width: `${max ? p : 0}%` }} /></div>
+      {samples.length > 1 && <Sparkline samples={samples} field={field} from={from} to={to} slot={slot} max={0} onHover={setHover} />}
+    </div>
+  );
+}
+
+const EMPTY: UsageSample[] = [];
+const NO_HISTORY: UsageHistory = {};
+/** Past this many pods, the last color is "the others", added together. */
+const SLOTS = 8;
+const slotOf = (i: number, n: number) => (n > SLOTS && i >= SLOTS - 1 ? SLOTS : i + 1);
+
+/** The current time, moving every `ms`, so the charts slide even between points. */
+function useNow(ms: number): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+const RANGE_LABEL: Record<RangeId, string> = { "5m": "5 min", "15m": "15 min", "30m": "30 min", "1h": "1 h" };
+
+/** CPU and memory of the watched pods over time, with a legend to show, hide and highlight each pod. */
+function UsageBoard({ pods, hist, range, onRange, from, to, noMetrics }: { pods: KObject[]; hist: UsageHistory; range: RangeId; onRange: (r: RangeId) => void; from: number; to: number; noMetrics: boolean }) {
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [focus, setFocus] = useState<string | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const others = pods.length > SLOTS ? pods.slice(SLOTS - 1) : [];
+  const named = others.length ? pods.slice(0, SLOTS - 1) : pods;
+  const OTHERS = "\u0000others";
+  const legend = [
+    ...named.map((p, i) => ({ key: podKey(p), label: p.metadata.name, slot: i + 1 })),
+    ...(others.length ? [{ key: OTHERS, label: tr(`Outros ${others.length} pods`, `Other ${others.length} pods`), slot: SLOTS }] : []),
+  ];
+  const othersSamples = useMemo(() => sumSamples(others.map((p) => hist[podKey(p)] ?? EMPTY)), [others.map(podKey).join(), hist]);
+  const series = (field: Field): ChartSeries[] =>
+    legend
+      .filter((l) => !hidden.has(l.key))
+      .map((l) => {
+        if (l.key === OTHERS) return { ...l, samples: othersSamples };
+        const pod = named.find((p) => podKey(p) === l.key)!;
+        const r = podResources(pod);
+        return { ...l, samples: hist[l.key] ?? EMPTY, limit: field === "cpu" ? r.cpuLimit : r.memLimit };
+      });
+  const toggle = (k: string) => setHidden((s) => {
+    const x = new Set(s);
+    x.has(k) ? x.delete(k) : x.add(k);
+    return x;
+  });
+  const empty = noMetrics
+    ? tr("Sem dados: o metrics-server não respondeu.", "No data: metrics-server didn't respond.")
+    : hidden.size >= legend.length
+      ? tr("Todos os pods estão escondidos. Clique num pod na legenda para mostrar.", "Every pod is hidden. Click a pod in the legend to show it.")
+      : tr("Coletando… o primeiro ponto aparece em até 15 segundos. O histórico vale enquanto o Lumen estiver aberto.", "Collecting… the first point shows up within 15 seconds. The history lasts while Lumen is open.");
+
+  return (
+    <div className="usage-board">
+      <div className="row gap6 wrap usage-filters">
+        <div className="seg" role="group" aria-label={tr("Período", "Period")}>
+          {RANGES.map((r) => (
+            <button key={r.id} className={r.id === range ? "on" : ""} aria-pressed={r.id === range} onClick={() => onRange(r.id)}>{RANGE_LABEL[r.id]}</button>
+          ))}
+        </div>
+        <div className="legend">
+          {legend.map((l) => (
+            <button
+              key={l.key}
+              className={`legend-item ${hidden.has(l.key) ? "off" : ""}`}
+              aria-pressed={!hidden.has(l.key)}
+              title={hidden.has(l.key) ? tr("Mostrar no gráfico", "Show in the chart") : tr("Esconder do gráfico", "Hide from the chart")}
+              onClick={() => toggle(l.key)}
+              onMouseEnter={() => !hidden.has(l.key) && setFocus(l.key)}
+              onMouseLeave={() => setFocus(null)}
+              onFocus={() => !hidden.has(l.key) && setFocus(l.key)}
+              onBlur={() => setFocus(null)}
+            >
+              <span className="key" style={{ background: seriesColor(l.slot) }} />
+              <span className="clip">{l.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="usage-charts">
+        <UsageChart title={tr("CPU", "CPU")} icon={<Cpu size={15} />} field="cpu" series={series("cpu")} from={from} to={to} fmt={cores} hover={hover} onHover={setHover} focus={focus} empty={empty} />
+        <UsageChart title={tr("Memória", "Memory")} icon={<MemoryStick size={15} />} field="memory" series={series("memory")} from={from} to={to} fmt={(n) => bytes(n, n >= 1024 ** 3 ? 1 : 0)} hover={hover} onHover={setHover} focus={focus} empty={empty} />
+      </div>
     </div>
   );
 }

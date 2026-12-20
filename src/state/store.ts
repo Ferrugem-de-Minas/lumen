@@ -1,6 +1,7 @@
 import { useRef, useSyncExternalStore } from "react";
 import type { ClusterStatus, ContextInfo, DiscoveredResource, ForwardInfo, KObject, ResourceRef, Settings, SsoStatus, Usage } from "../api/types";
 import type { PodAlert } from "../lib/monitor";
+import type { UsageHistory } from "../lib/usage";
 
 export type DockTab =
   | { id: string; kind: "terminal"; title: string; ctx: string | null; mode: "pod" | "node" | "local"; target: { namespace?: string; pod?: string; container?: string; node?: string } }
@@ -54,6 +55,8 @@ export interface State {
   toasts: Toast[];
   /** cluster -> namespace -> pods being watched by the pod monitor. */
   monitor: Record<string, Record<string, MonitorNs>>;
+  /** CPU and memory of the watched pods over time, by cluster. */
+  usageHistory: Record<string, UsageHistory>;
   alerts: MonitorAlert[];
   unseenAlerts: Record<string, number>;
   palette: boolean;
@@ -77,6 +80,7 @@ const initial: State = {
   forwards: [],
   toasts: [],
   monitor: {},
+  usageHistory: {},
   alerts: [],
   unseenAlerts: {},
   palette: false,
