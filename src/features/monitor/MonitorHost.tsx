@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { api } from "../../api";
 import { useStore } from "../../state/store";
 import { usePoll, useWatch } from "../../services/useWatch";
-import { pushAlerts, setMonitorNs } from "../../services/monitor";
+import { dropUsage, pushAlerts, recordUsage, setMonitorNs } from "../../services/monitor";
 import { diffPods, entriesOf, eventAlerts, podKey, snapshot, watchedPods, type PodSnap, type WatchEntry } from "../../lib/monitor";
 import { RESOURCES } from "../resources/catalog";
 
@@ -57,7 +57,18 @@ function NsMonitor({ ctx, ns, entries }: { ctx: string; ns: string; entries: Wat
   useEffect(() => {
     setMonitorNs(ctx, ns, { pods: mine, usage: metrics.data, metricsError: metrics.error, loading: pods.loading, error: pods.error });
   }, [ctx, ns, mine, metrics.data, metrics.error, pods.loading, pods.error]);
-  useEffect(() => () => setMonitorNs(ctx, ns, null), [ctx, ns]);
+  useEffect(() => () => {
+    setMonitorNs(ctx, ns, null);
+    dropUsage(ctx, ns);
+  }, [ctx, ns]);
+
+  // Each answer of metrics-server becomes a point in the charts. Only the new answer
+  // counts: a pod coming or going doesn't add a point.
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+  useEffect(() => {
+    if (metrics.data) recordUsage(ctx, metrics.data, mineRef.current.map(podKey));
+  }, [ctx, metrics.data]);
 
   // Pod states: the first look only records how things are; alerts are for what changes after.
   useEffect(() => {

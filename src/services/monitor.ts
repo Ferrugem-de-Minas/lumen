@@ -1,7 +1,8 @@
 import { tr } from "../lib/i18n";
 import { alertText, entriesOf, entryKey, WATCH_KINDS, type PodAlert, type WatchEntry, type WatchKind } from "../lib/monitor";
 import { contextLabel, getState, setState, toast, type MonitorAlert, type MonitorNs } from "../state/store";
-import type { KObject } from "../api/types";
+import { addSamples, dropPrefix } from "../lib/usage";
+import type { KObject, Usage } from "../api/types";
 import { saveSettings } from "./clusters";
 
 /** The page of the pod monitor. */
@@ -51,6 +52,24 @@ export function setMonitorNs(ctx: string, ns: string, data: MonitorNs | null) {
     if (data) cur[ns] = data;
     else delete cur[ns];
     return { monitor: { ...s.monitor, [ctx]: cur } };
+  });
+}
+
+/** Keeps one more look at the CPU and memory of the watched pods, for the charts. */
+export function recordUsage(ctx: string, usage: Record<string, Usage> | null, keys: string[], at = Date.now()) {
+  setState((s) => {
+    const cur = s.usageHistory[ctx] ?? {};
+    const next = addSamples(cur, usage, keys, at);
+    return next === cur ? {} : { usageHistory: { ...s.usageHistory, [ctx]: next } };
+  });
+}
+
+/** Forgets the history of a namespace that left the monitor. */
+export function dropUsage(ctx: string, ns: string) {
+  setState((s) => {
+    const cur = s.usageHistory[ctx];
+    const next = cur && dropPrefix(cur, `${ns}/`);
+    return !cur || next === cur ? {} : { usageHistory: { ...s.usageHistory, [ctx]: next! } };
   });
 }
 

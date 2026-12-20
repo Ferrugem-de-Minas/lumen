@@ -520,3 +520,49 @@ button.chip:hover:not(:disabled) { border-color: var(--accent); color: var(--acc
 .pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; }
 .pick { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; min-width: 0; }
 .pick:hover { background: var(--hover); }
+
+/* ---------- usage charts (pod monitor) ---------- */
+/* Categorical colors of the charts, in a fixed order checked for color blindness; each pod keeps its own. */
+:root,
+[data-theme="dark"] {
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+}
+[data-theme="light"] {
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+}
+.usage-board { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.usage-filters { align-items: center; }
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); flex-shrink: 0; }
+.seg button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; height: 24px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
+.seg button:hover { background: var(--hover); color: var(--text); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-2); font-family: var(--mono); font-size: 11.5px; cursor: pointer; }
+.legend-item:hover { background: var(--hover); color: var(--text); }
+.legend-item.off { color: var(--text-3); text-decoration: line-through; }
+.legend-item.off .key { background: transparent !important; outline: 1.5px solid var(--text-3); }
+.legend-item .key, .usage-tip-row .key { width: 12px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+.usage-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+.usage-chart { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.usage-chart h3 { margin: 0; }
+.usage-now b { font-size: 15px; }
+.usage-plot { position: relative; height: 210px; outline: none; touch-action: none; }
+.usage-plot:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: 6px; }
+.usage-svg { display: block; overflow: visible; }
+.usage-svg .grid { stroke: var(--line); stroke-width: 1; }
+.usage-svg .axis { stroke: var(--line-2); stroke-width: 1; }
+.usage-svg .tick { fill: var(--text-3); font-size: 10.5px; font-family: var(--mono); }
+.usage-svg .limit, .sparkline .limit { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.usage-svg .crosshair, .sparkline .crosshair { stroke: var(--text-3); stroke-width: 1; }
+.usage-svg .dot, .sparkline .dot { stroke: var(--panel); stroke-width: 2; }
+.usage-empty { position: absolute; inset: 12px 14px 24px 56px; display: grid; place-items: center; text-align: center; padding: 0 12px; }
+.usage-tip { position: absolute; top: 8px; z-index: 3; min-width: 150px; max-width: 280px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); box-shadow: var(--shadow); pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
+.usage-tip-row { display: flex; align-items: center; gap: 7px; font-size: 12px; min-width: 0; }
+.usage-tip-row b { color: var(--text); }
+.usage-tip-row.total { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
+.usage-tip-row.total .key { background: transparent; }
+.pod-bars { display: flex; flex-direction: column; gap: 9px; }
+.sparkline { height: 30px; margin-top: 2px; }
+.sparkline svg { display: block; }

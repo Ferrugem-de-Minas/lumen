@@ -460,13 +460,19 @@
   },
   {
     "name": "view_pod_monitor",
-    "description": "Shows the pod monitor of a cluster: what is watched, the status, restarts, CPU and memory of each pod, and the recent alerts.",
+    "description": "Shows the pod monitor of a cluster: what is watched, the status, restarts, CPU and memory of each pod now and over the last minutes (lowest, average, highest, as in the charts of the page), and the recent alerts.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "cluster": {
           "type": "string",
           "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "How many minutes of CPU and memory history to sum up (15 by default). The history is kept while the app is open, up to one hour."
         },
         "alerts": {
           "type": "integer",
