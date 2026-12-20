@@ -118,7 +118,7 @@ impl SsoManager {
             .sso_profiles
             .into_iter()
             .find(|p| p.id == id)
-            .ok_or_else(|| AppError::msg(format!("sso: perfil {id} não existe")))
+            .ok_or_else(|| AppError::msg(crate::trf!("sso: perfil {id} não existe", "sso: the profile {id} doesn't exist")))
     }
 
     /// Caminho do arquivo com o token vigente (lido via tokenFile).
@@ -267,27 +267,27 @@ impl SsoManager {
         self.login_urls.lock().insert(profile.id.clone(), url.clone());
         if let Err(e) = (self.opener)(&url) {
             tracing::warn!("não consegui abrir o navegador: {e}");
-            self.errors.lock().insert(profile.id.clone(), "O navegador não abriu sozinho. Abra o link de login à mão.".into());
+            self.errors.lock().insert(profile.id.clone(), crate::i18n::tr("O navegador não abriu sozinho. Abra o link de login à mão.", "The browser didn't open automatically. Open the login link manually.").into());
         }
         self.emit(&profile.id);
 
         let cb = tokio::select! {
             r = callback::wait_for_code(listeners, state) => r?,
-            _ = tokio::time::sleep(LOGIN_TIMEOUT) => return Err(AppError::msg("sso: o login não foi concluído em 5 minutos")),
-            _ = cancel.cancelled() => return Err(AppError::msg("sso: login cancelado")),
+            _ = tokio::time::sleep(LOGIN_TIMEOUT) => return Err(AppError::msg(crate::i18n::tr("sso: o login não foi concluído em 5 minutos", "sso: the login was not completed within 5 minutes"))),
+            _ = cancel.cancelled() => return Err(AppError::msg(crate::i18n::tr("sso: login cancelado", "sso: login canceled"))),
         };
         let tr = oidc::exchange_code(&http, &meta, profile, &cb.code, &redirect_uri, &pk.verifier).await?;
         let claims = match &tr.id_token {
             Some(id) => {
                 let c = oidc::verify_id_token(&http, &meta, profile, id).await?;
                 if c.nonce.as_deref() != Some(nonce.as_str()) {
-                    return Err(AppError::msg("sso: nonce do id_token não confere"));
+                    return Err(AppError::msg(crate::i18n::tr("sso: nonce do id_token não confere", "sso: the id_token nonce doesn't match")));
                 }
                 c
             }
             None if profile.use_id_token => {
                 return Err(AppError::msg(
-                    "sso: o provedor não devolveu id_token. Confira se o escopo 'openid' está liberado no cliente do Keycloak",
+                    crate::i18n::tr("sso: o provedor não devolveu id_token. Confira se o escopo 'openid' está liberado no cliente do Keycloak", "sso: the provider didn't return an id_token. Check that the 'openid' scope is allowed for the Keycloak client"),
                 ))
             }
             None => oidc::peek_claims(&tr.access_token).unwrap_or_default(),
@@ -302,13 +302,13 @@ impl SsoManager {
         let lock = self.lock_for(profile_id);
         let _g = lock.lock().await;
         let Some(sess) = self.sessions.read().get(profile_id).cloned() else {
-            return Err(AppError::msg(format!("sso:login_required Faça login no perfil SSO \"{}\"", profile.name)));
+            return Err(AppError::msg(crate::trf!("sso:login_required Faça login no perfil SSO \"{}\"", "sso:login_required Log in to the SSO profile \"{}\"", profile.name)));
         };
         let now = now_secs();
         let same_client = oidc::normalize_issuer(&sess.issuer) == oidc::normalize_issuer(&profile.issuer_url)
             && sess.client_id == profile.client_id;
         if !same_client {
-            return Err(AppError::msg(format!("sso:login_required O perfil \"{}\" mudou; faça login de novo", profile.name)));
+            return Err(AppError::msg(crate::trf!("sso:login_required O perfil \"{}\" mudou; faça login de novo", "sso:login_required The profile \"{}\" has changed; log in again", profile.name)));
         }
         // Margem proporcional à vida do token (tokens curtos não renovam a cada chamada).
         let lifetime = if sess.issued_at > 0 { sess.expires_at - sess.issued_at } else { 300 };
@@ -317,7 +317,7 @@ impl SsoManager {
             return Ok(self.token_path(profile_id));
         }
         let Some(rt) = sess.refresh_token.clone().filter(|_| sess.refresh_expires_at.map(|r| r > now).unwrap_or(true)) else {
-            return Err(AppError::msg(format!("sso:login_required A sessão de \"{}\" expirou", profile.name)));
+            return Err(AppError::msg(crate::trf!("sso:login_required A sessão de \"{}\" expirou", "sso:login_required The session for \"{}\" has expired", profile.name)));
         };
         let http = oidc::http_client(&profile)?;
         let meta = self.metadata(&profile, &http).await?;

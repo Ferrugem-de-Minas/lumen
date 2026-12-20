@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { AlertTriangle, Boxes, Cpu, MemoryStick, Server } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
@@ -26,29 +27,29 @@ export function OverviewView() {
           <div className="sub mono">{info?.server} · {status?.version ?? ""} {status?.platform ? `· ${status.platform}` : ""}</div>
         </div>
       </div>
-      {error && !ov && <Empty title="Não consegui carregar o resumo">{error}</Empty>}
+      {error && !ov && <Empty title={tr("Não consegui carregar o resumo", "Couldn't load the summary")}>{error}</Empty>}
       {!ov && !error && <div className="pad"><Spinner /></div>}
       {ov && (
         <>
           <div className="stat-grid">
-            <Stat icon={<Server size={18} />} label="Nós" value={`${ov.nodesReady}/${ov.nodes}`} hint="prontos" tone={ov.nodesReady < ov.nodes ? "warn" : "ok"} />
-            <Stat icon={<Boxes size={18} />} label="Pods" value={String(ov.pods)} hint={`de ${Math.round(ov.podsCapacity)} possíveis`} />
-            <Stat icon={<Cpu size={18} />} label="CPU alocável" value={cores(ov.allocatable.cpu)} hint="núcleos" />
-            <Stat icon={<MemoryStick size={18} />} label="Memória alocável" value={bytes(ov.allocatable.memory, 0)} />
+            <Stat icon={<Server size={18} />} label={tr("Nós", "Nodes")} value={`${ov.nodesReady}/${ov.nodes}`} hint={tr("prontos", "ready")} tone={ov.nodesReady < ov.nodes ? "warn" : "ok"} />
+            <Stat icon={<Boxes size={18} />} label="Pods" value={String(ov.pods)} hint={tr(`de ${Math.round(ov.podsCapacity)} possíveis`, `of ${Math.round(ov.podsCapacity)} possible`)} />
+            <Stat icon={<Cpu size={18} />} label={tr("CPU alocável", "Allocatable CPU")} value={cores(ov.allocatable.cpu)} hint={tr("núcleos", "cores")} />
+            <Stat icon={<MemoryStick size={18} />} label={tr("Memória alocável", "Allocatable memory")} value={bytes(ov.allocatable.memory, 0)} />
           </div>
           <div className="card-grid">
             <div className="card">
               <h3>CPU</h3>
-              <Meter label={ov.usage ? "Uso" : "Requests"} value={ov.usage?.cpu ?? ov.requests.cpu} max={ov.allocatable.cpu} fmt={cores}
+              <Meter label={ov.usage ? tr("Uso", "Usage") : "Requests"} value={ov.usage?.cpu ?? ov.requests.cpu} max={ov.allocatable.cpu} fmt={cores}
                 secondary={[{ label: "Requests", value: ov.requests.cpu }, { label: "Limits", value: ov.limits.cpu }]} />
             </div>
             <div className="card">
-              <h3>Memória</h3>
-              <Meter label={ov.usage ? "Uso" : "Requests"} value={ov.usage?.memory ?? ov.requests.memory} max={ov.allocatable.memory} fmt={(n) => bytes(n, 1)}
+              <h3>{tr("Memória", "Memory")}</h3>
+              <Meter label={ov.usage ? tr("Uso", "Usage") : "Requests"} value={ov.usage?.memory ?? ov.requests.memory} max={ov.allocatable.memory} fmt={(n) => bytes(n, 1)}
                 secondary={[{ label: "Requests", value: ov.requests.memory }, { label: "Limits", value: ov.limits.memory }]} />
             </div>
             <div className="card">
-              <h3>Pods por fase</h3>
+              <h3>{tr("Pods por fase", "Pods by phase")}</h3>
               <div className="phases">
                 {Object.entries(ov.podPhases).map(([k, v]) => (
                   <div key={k} className="phase">
@@ -60,14 +61,14 @@ export function OverviewView() {
             </div>
           </div>
           {!ov.metricsAvailable && (
-            <div className="banner info">Uso real de CPU e memória indisponível (metrics-server não respondeu). Mostrando requests e limits.</div>
+            <div className="banner info">{tr("Uso real de CPU e memória indisponível (metrics-server não respondeu). Mostrando requests e limits.", "Actual CPU and memory usage unavailable (metrics-server didn't respond). Showing requests and limits.")}</div>
           )}
         </>
       )}
       <div className="card">
-        <h3><AlertTriangle size={15} /> Alertas recentes</h3>
+        <h3><AlertTriangle size={15} />{tr(" Alertas recentes", " Recent warnings")}</h3>
         {events.loading && <Spinner small />}
-        {!events.loading && !warnings.length && <div className="dim small">Nenhum evento de aviso. Tudo calmo.</div>}
+        {!events.loading && !warnings.length && <div className="dim small">{tr("Nenhum evento de aviso. Tudo calmo.", "No warning events. All quiet.")}</div>}
         <div className="events">
           {warnings.map((e) => (
             <div key={e.metadata.uid} className="event warn" onClick={() => {

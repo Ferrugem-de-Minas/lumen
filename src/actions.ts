@@ -1,3 +1,4 @@
+import { tr } from "./lib/i18n";
 import { api, errCode, errMessage, onSso } from "./api";
 import { getState, newId, openDockTab, setState, toast } from "./store";
 import type { ContextInfo, KObject, ResourceRef, Settings } from "./types";
@@ -75,7 +76,7 @@ export async function loadNamespaces(id: string) {
     const ns = await api.namespaces(id);
     setState((s) => ({ namespaces: { ...s.namespaces, [id]: ns.sort() } }));
   } catch (e) {
-    toast("warn", "Não consegui listar namespaces", errMessage(e));
+    toast("warn", tr("Não consegui listar namespaces", "Couldn't list namespaces"), errMessage(e));
   }
 }
 
@@ -97,7 +98,7 @@ export function showDetail(ref: ResourceRef, o: KObject) {
 }
 
 /** Trata erros de chamadas a clusters: oferece o login SSO quando a sessão expirou. */
-export function handleError(e: unknown, title = "Erro") {
+export function handleError(e: unknown, title = tr("Erro", "Error")) {
   const code = errCode(e);
   if (code === "sso_login_required") {
     const active = getState().active;
@@ -114,10 +115,10 @@ export async function ssoLogin(profileId: string) {
   try {
     const s = await api.ssoLogin(profileId);
     setState((st) => ({ sso: { ...st.sso, [profileId]: s } }));
-    toast("ok", "Login SSO concluído", s.user?.email ?? s.user?.preferred_username ?? undefined);
+    toast("ok", tr("Login SSO concluído", "SSO login complete"), s.user?.email ?? s.user?.preferred_username ?? undefined);
     return true;
   } catch (e) {
-    if (!errMessage(e).includes("cancelado")) toast("bad", "Login SSO falhou", errMessage(e));
+    if (!errMessage(e).includes(tr("cancelado", "canceled"))) toast("bad", tr("Login SSO falhou", "SSO login failed"), errMessage(e));
     return false;
   }
 }
@@ -135,7 +136,7 @@ export function openPodShell(ctx: string, pod: KObject, container?: string) {
 }
 
 export function openNodeShell(ctx: string, node: string) {
-  openDockTab({ id: newId(), kind: "terminal", title: `nó ${node}`, ctx, mode: "node", target: { node } });
+  openDockTab({ id: newId(), kind: "terminal", title: tr(`nó ${node}`, `node ${node}`), ctx, mode: "node", target: { node } });
 }
 
 export function openLocalTerminal(ctx: ContextInfo | null) {
@@ -149,21 +150,21 @@ export function openLogs(ctx: string, pod: KObject, container?: string) {
 }
 
 export function openEditor(ctx: string, ref: ResourceRef, o: KObject) {
-  openDockTab({ id: newId(), kind: "edit", title: `editar · ${o.metadata.name}`, ctx, ref, namespace: o.metadata.namespace, name: o.metadata.name });
+  openDockTab({ id: newId(), kind: "edit", title: tr(`editar · ${o.metadata.name}`, `edit · ${o.metadata.name}`), ctx, ref, namespace: o.metadata.namespace, name: o.metadata.name });
 }
 
 export function openCreate(ctx: string, initial?: string) {
-  openDockTab({ id: newId(), kind: "create", title: "novo recurso", ctx, initial });
+  openDockTab({ id: newId(), kind: "create", title: tr("novo recurso", "new resource"), ctx, initial });
 }
 
 export async function startForward(ctx: string, namespace: string, kind: "pod" | "service", name: string, port: number, localPort?: number) {
   try {
     const f = await api.pfStart(ctx, namespace, kind, name, port, localPort ?? null);
     setState((s) => ({ forwards: [...s.forwards, f] }));
-    toast("ok", `Port-forward ativo em ${f.url}`, `${kind}/${name}:${port}`);
+    toast("ok", tr(`Port-forward ativo em ${f.url}`, `Port-forward active at ${f.url}`), `${kind}/${name}:${port}`);
     return f;
   } catch (e) {
-    handleError(e, "Port-forward falhou");
+    handleError(e, tr("Port-forward falhou", "Port-forward failed"));
   }
 }
 

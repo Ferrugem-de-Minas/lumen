@@ -114,7 +114,7 @@ impl ClusterManager {
         let opts = KubeConfigOptions { context: Some(info.name.clone()), ..Default::default() };
         let mut cfg = Config::from_custom_kubeconfig(kc, &opts)
             .await
-            .map_err(|e| AppError::msg(format!("kubeconfig de '{}': {e}", info.name)))?;
+            .map_err(|e| AppError::msg(crate::trf!("kubeconfig de '{}': {e}", "kubeconfig for '{}': {e}", info.name)))?;
         cfg.connect_timeout = Some(Duration::from_secs(15));
         cfg.read_timeout = None; // watches e logs ficam abertos
         cfg.headers.push((
@@ -158,7 +158,7 @@ impl ClusterManager {
             let b = self.backoff.lock().get(id).cloned().unwrap_or_default();
             if b.failures >= MAX_AUTO_AUTH_RETRIES || now < b.next_allowed_at {
                 st.status = "blocked".into();
-                st.message = Some("Tentativas automáticas pausadas após falhas de login. Clique em Conectar.".into());
+                st.message = Some(crate::i18n::tr("Tentativas automáticas pausadas após falhas de login. Clique em Conectar.", "Automatic attempts paused after login failures. Click Connect.").into());
                 return st;
             }
         }
@@ -175,9 +175,9 @@ impl ClusterManager {
             let v = tokio::time::timeout(timeout, client.apiserver_version())
                 .await
                 .map_err(|_| AppError::msg(if uses_exec {
-                    "Tempo esgotado: o plugin de credenciais pode estar esperando um login interativo"
+                    crate::i18n::tr("Tempo esgotado: o plugin de credenciais pode estar esperando um login interativo", "Timed out: the credential plugin may be waiting for an interactive login")
                 } else {
-                    "Tempo esgotado ao conectar"
+                    crate::i18n::tr("Tempo esgotado ao conectar", "Timed out while connecting")
                 }))??;
             Ok::<_, AppError>((v, ns))
         }
@@ -194,12 +194,12 @@ impl ClusterManager {
                 let code = e.code();
                 let mut msg = crate::error::message_of(&e);
                 if let Some(cmd) = exec_cmd.as_ref().filter(|_| msg.contains("No such file") || msg.contains("cannot find the file")) {
-                    msg = format!(
-                        "O plugin de credenciais '{cmd}' não foi encontrado. Instale-o ou ajuste o PATH (o Lumen lê o PATH do seu shell de login). Detalhe: {msg}"
+                    msg = crate::trf!(
+                        "O plugin de credenciais '{cmd}' não foi encontrado. Instale-o ou ajuste o PATH (o Lumen lê o PATH do seu shell de login). Detalhe: {msg}", "The credential plugin '{cmd}' was not found. Install it or adjust the PATH (Lumen reads the PATH from your login shell). Details: {msg}"
                     );
                 }
                 let auth_fail = matches!(code, "unauthorized" | "auth" | "forbidden") || is_credential_plugin_error(&msg)
-                    || (uses_exec && msg.contains("Tempo esgotado"));
+                    || (uses_exec && msg.contains(crate::i18n::tr("Tempo esgotado", "Timed out")));
                 st.status = if code == "sso_login_required" {
                     "sso_login_required".into()
                 } else if auth_fail {

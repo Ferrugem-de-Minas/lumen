@@ -1,6 +1,7 @@
 //! Lumen — IDE desktop para Kubernetes em Tauri.
 
 pub mod cluster;
+pub mod i18n;
 pub mod error;
 pub mod helm;
 pub mod kubeconfig;
@@ -82,9 +83,9 @@ fn kubeconfig_remove_path(st: S, path: String) -> AppResult<Settings> {
 /// Salva um kubeconfig colado na interface (como "Add from kubeconfig" do Lens).
 #[tauri::command]
 fn kubeconfig_add_text(st: S, name: String, yaml: String) -> AppResult<Settings> {
-    let kc = kube::config::Kubeconfig::from_yaml(&yaml).map_err(|e| AppError::msg(format!("YAML inválido: {e}")))?;
+    let kc = kube::config::Kubeconfig::from_yaml(&yaml).map_err(|e| AppError::msg(crate::trf!("YAML inválido: {e}", "Invalid YAML: {e}")))?;
     if kc.contexts.is_empty() {
-        return Err(AppError::msg("O kubeconfig não tem nenhum contexto"));
+        return Err(AppError::msg(crate::i18n::tr("O kubeconfig não tem nenhum contexto", "The kubeconfig has no contexts")));
     }
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
     let dir = st.config_dir.join("kubeconfigs");
@@ -408,7 +409,7 @@ async fn sso_logout(st: S<'_>, profile_id: String) -> AppResult<sso::SsoStatus> 
 fn sso_profile_save(st: S, mut profile: SsoProfile) -> AppResult<SsoProfile> {
     profile.issuer_url = sso::oidc::normalize_issuer(&profile.issuer_url);
     if profile.issuer_url.is_empty() || profile.client_id.trim().is_empty() {
-        return Err(AppError::msg("Informe o issuer e o client id"));
+        return Err(AppError::msg(crate::i18n::tr("Informe o issuer e o client id", "Enter the issuer and the client id")));
     }
     if profile.id.is_empty() {
         profile.id = uuid::Uuid::new_v4().to_string();
@@ -464,7 +465,7 @@ pub fn import_kubelogin_profile(store: &SettingsStore, context_id: &str) -> AppR
     let settings = store.get();
     let (_, info) = kubeconfig::find_context(&settings, context_id)?;
     let kubeconfig::AuthKind::Exec { kubelogin: Some(k), .. } = info.auth else {
-        return Err(AppError::msg("Este contexto não usa kubelogin (oidc-login)"));
+        return Err(AppError::msg(crate::i18n::tr("Este contexto não usa kubelogin (oidc-login)", "This context doesn't use kubelogin (oidc-login)")));
     };
     let issuer = sso::oidc::normalize_issuer(&k.issuer_url);
     let existing = settings.sso_profiles.iter().find(|p| p.issuer_url == issuer && p.client_id == k.client_id).cloned();

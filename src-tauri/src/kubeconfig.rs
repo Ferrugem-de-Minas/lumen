@@ -217,19 +217,19 @@ pub fn validate(kc: &Kubeconfig, context: &str) -> Result<(), String> {
         .iter()
         .find(|c| c.name == context)
         .and_then(|c| c.context.as_ref())
-        .ok_or_else(|| format!("Nenhum contexto válido '{context}' no kubeconfig"))?;
+        .ok_or_else(|| crate::trf!("Nenhum contexto válido '{context}' no kubeconfig", "No valid context '{context}' in the kubeconfig"))?;
     let cluster = kc
         .clusters
         .iter()
         .find(|c| c.name == ctx.cluster)
         .and_then(|c| c.cluster.as_ref())
-        .ok_or_else(|| format!("Nenhum cluster válido para o contexto '{context}'"))?;
+        .ok_or_else(|| crate::trf!("Nenhum cluster válido para o contexto '{context}'", "No valid cluster for the context '{context}'"))?;
     if cluster.server.is_none() {
-        return Err(format!("O cluster do contexto '{context}' não tem 'server'"));
+        return Err(crate::trf!("O cluster do contexto '{context}' não tem 'server'", "The cluster for the context '{context}' has no 'server'"));
     }
     if let Some(user) = &ctx.user {
         if !kc.auth_infos.iter().any(|u| &u.name == user) {
-            return Err(format!("Nenhum usuário válido '{user}' para o contexto '{context}'"));
+            return Err(crate::trf!("Nenhum usuário válido '{user}' para o contexto '{context}'", "No valid user '{user}' for the context '{context}'"));
         }
     }
     Ok(())
@@ -289,7 +289,7 @@ pub fn find_context(settings: &Settings, id: &str) -> AppResult<(Kubeconfig, Con
             return Ok((kc, info));
         }
     }
-    Err(AppError::msg(format!("Contexto '{id}' não encontrado nos kubeconfigs")))
+    Err(AppError::msg(crate::trf!("Contexto '{id}' não encontrado nos kubeconfigs", "Context '{id}' not found in the kubeconfigs")))
 }
 
 /// Reduz o kubeconfig a um único contexto (para kubectl, helm e o terminal local).
@@ -300,8 +300,8 @@ pub fn single_context(kc: &Kubeconfig, context: &str, sso_token_file: Option<&Pa
         .iter()
         .find(|c| c.name == context)
         .cloned()
-        .ok_or_else(|| AppError::msg(format!("contexto {context} não existe")))?;
-    let inner = ctx.context.clone().ok_or_else(|| AppError::msg("contexto vazio"))?;
+        .ok_or_else(|| AppError::msg(crate::trf!("contexto {context} não existe", "the context {context} doesn't exist")))?;
+    let inner = ctx.context.clone().ok_or_else(|| AppError::msg(crate::i18n::tr("contexto vazio", "empty context")))?;
     let mut out = Kubeconfig {
         clusters: kc.clusters.iter().filter(|c| c.name == inner.cluster).cloned().collect(),
         contexts: vec![ctx],

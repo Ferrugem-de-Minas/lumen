@@ -1,3 +1,4 @@
+import { tr } from "./lib/i18n";
 import type { ReactNode } from "react";
 import { ArrowUpDown, Ban, CirclePlay, FileCode2, Network, Pause, RotateCcw, ScrollText, SquareTerminal, Trash2, Waves } from "lucide-react";
 import { api, errMessage } from "./api";
@@ -30,43 +31,43 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
     case "Deployment":
     case "StatefulSet":
     case "ReplicaSet":
-      out.push({ id: "scale", label: "Escalar", icon: <ArrowUpDown size={s} />, run: () => setState({ modal: { kind: "scale", payload: { ctx, ref, obj: o } } }) });
+      out.push({ id: "scale", label: tr("Escalar", "Scale"), icon: <ArrowUpDown size={s} />, run: () => setState({ modal: { kind: "scale", payload: { ctx, ref, obj: o } } }) });
       if (ref.kind !== "ReplicaSet")
         out.push({
-          id: "restart", label: "Reiniciar rollout", icon: <RotateCcw size={s} />,
-          run: () => confirm(`Reiniciar ${ref.kind} ${name}?`, "Os pods são recriados aos poucos, como no kubectl rollout restart.", async () => {
+          id: "restart", label: tr("Reiniciar rollout", "Restart rollout"), icon: <RotateCcw size={s} />,
+          run: () => confirm(tr(`Reiniciar ${ref.kind} ${name}?`, `Restart ${ref.kind} ${name}?`), tr("Os pods são recriados aos poucos, como no kubectl rollout restart.", "Pods are recreated gradually, as in kubectl rollout restart."), async () => {
             await api.restart(ctx, ref, ns, name);
-            toast("ok", `Rollout de ${name} reiniciado`);
+            toast("ok", tr(`Rollout de ${name} reiniciado`, `Rollout of ${name} restarted`));
           }),
         });
       break;
     case "DaemonSet":
       out.push({
-        id: "restart", label: "Reiniciar rollout", icon: <RotateCcw size={s} />,
-        run: () => confirm(`Reiniciar DaemonSet ${name}?`, "Os pods são recriados nó a nó.", async () => {
+        id: "restart", label: tr("Reiniciar rollout", "Restart rollout"), icon: <RotateCcw size={s} />,
+        run: () => confirm(tr(`Reiniciar DaemonSet ${name}?`, `Restart DaemonSet ${name}?`), tr("Os pods são recriados nó a nó.", "Pods are recreated node by node."), async () => {
           await api.restart(ctx, ref, ns, name);
-          toast("ok", `Rollout de ${name} reiniciado`);
+          toast("ok", tr(`Rollout de ${name} reiniciado`, `Rollout of ${name} restarted`));
         }),
       });
       break;
     case "CronJob":
       out.push({
-        id: "trigger", label: "Executar agora", icon: <CirclePlay size={s} />,
+        id: "trigger", label: tr("Executar agora", "Run now"), icon: <CirclePlay size={s} />,
         run: async () => {
           try {
             const job = await api.triggerCronJob(ctx, ns, name);
-            toast("ok", `Job ${job} criado`);
+            toast("ok", tr(`Job ${job} criado`, `Job ${job} created`));
           } catch (e) {
-            handleError(e, "Não consegui disparar o CronJob");
+            handleError(e, tr("Não consegui disparar o CronJob", "Couldn't trigger the CronJob"));
           }
         },
       });
       out.push({
-        id: "suspend", label: o.spec?.suspend ? "Retomar" : "Suspender", icon: <Pause size={s} />,
+        id: "suspend", label: o.spec?.suspend ? tr("Retomar", "Resume") : tr("Suspender", "Suspend"), icon: <Pause size={s} />,
         run: async () => {
           try {
             await api.applyYaml(ctx, JSON.stringify({ apiVersion: "batch/v1", kind: "CronJob", metadata: { name, namespace: ns }, spec: { suspend: !o.spec?.suspend } }), ns);
-            toast("ok", o.spec?.suspend ? "CronJob retomado" : "CronJob suspenso");
+            toast("ok", o.spec?.suspend ? tr("CronJob retomado", "CronJob resumed") : tr("CronJob suspenso", "CronJob suspended"));
           } catch (e) {
             handleError(e);
           }
@@ -74,24 +75,24 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
       });
       break;
     case "Node":
-      out.push({ id: "nodeshell", label: "Shell no nó", icon: <SquareTerminal size={s} />, run: () => openNodeShell(ctx, name) });
+      out.push({ id: "nodeshell", label: tr("Shell no nó", "Node shell"), icon: <SquareTerminal size={s} />, run: () => openNodeShell(ctx, name) });
       out.push({
         id: "cordon", label: o.spec?.unschedulable ? "Uncordon" : "Cordon", icon: <Ban size={s} />,
         run: async () => {
           try {
             await api.cordon(ctx, name, !o.spec?.unschedulable);
-            toast("ok", o.spec?.unschedulable ? `${name} aceita pods de novo` : `${name} não recebe novos pods`);
+            toast("ok", o.spec?.unschedulable ? tr(`${name} aceita pods de novo`, `${name} accepts pods again`) : tr(`${name} não recebe novos pods`, `${name} no longer receives new pods`));
           } catch (e) {
             handleError(e);
           }
         },
       });
       out.push({
-        id: "drain", label: "Drenar", icon: <Waves size={s} />, danger: true,
-        run: () => confirm(`Drenar o nó ${name}?`, "Marca o nó como não agendável e despeja os pods (DaemonSets e pods estáticos ficam).", async () => {
+        id: "drain", label: tr("Drenar", "Drain"), icon: <Waves size={s} />, danger: true,
+        run: () => confirm(tr(`Drenar o nó ${name}?`, `Drain the node ${name}?`), tr("Marca o nó como não agendável e despeja os pods (DaemonSets e pods estáticos ficam).", "Marks the node as unschedulable and evicts its pods (DaemonSets and static pods stay)."), async () => {
           const r = await api.drain(ctx, name);
           toast(r.failed.length ? "warn" : "ok", `Drain: ${r.evicted.length} despejados, ${r.skipped.length} ignorados`, r.failed.join("\n") || undefined);
-        }, { danger: true, confirmLabel: "Drenar" }),
+        }, { danger: true, confirmLabel: tr("Drenar", "Drain") }),
       });
       break;
     case "Service": {
@@ -101,14 +102,14 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
       break;
     }
   }
-  out.push({ id: "edit", label: "Editar YAML", icon: <FileCode2 size={s} />, run: () => openEditor(ctx, ref, o) });
+  out.push({ id: "edit", label: tr("Editar YAML", "Edit YAML"), icon: <FileCode2 size={s} />, run: () => openEditor(ctx, ref, o) });
   out.push({
-    id: "delete", label: "Excluir", icon: <Trash2 size={s} />, danger: true,
-    run: () => confirm(`Excluir ${ref.kind} ${name}?`, ns ? `Namespace ${ns}. Isso não pode ser desfeito.` : "Isso não pode ser desfeito.", async () => {
+    id: "delete", label: tr("Excluir", "Delete"), icon: <Trash2 size={s} />, danger: true,
+    run: () => confirm(tr(`Excluir ${ref.kind} ${name}?`, `Delete ${ref.kind} ${name}?`), ns ? tr(`Namespace ${ns}. Isso não pode ser desfeito.`, `Namespace ${ns}. This can't be undone.`) : tr("Isso não pode ser desfeito.", "This can't be undone."), async () => {
       await api.remove(ctx, ref, o.metadata.namespace, name);
-      toast("ok", `${ref.kind} ${name} excluído`);
+      toast("ok", tr(`${ref.kind} ${name} excluído`, `${ref.kind} ${name} deleted`));
       setState((st) => (st.detail?.name === name ? { detail: null } : {}));
-    }, { danger: true, confirmLabel: "Excluir" }),
+    }, { danger: true, confirmLabel: tr("Excluir", "Delete") }),
   });
   return out;
 }
@@ -123,7 +124,7 @@ export async function deleteMany(ctx: string, ref: ResourceRef, items: KObject[]
       toast("bad", `Falhou: ${o.metadata.name}`, errMessage(e));
     }
   }
-  toast(fail ? "warn" : "ok", `${items.length - fail} de ${items.length} excluídos`);
+  toast(fail ? "warn" : "ok", tr(`${items.length - fail} de ${items.length} excluídos`, `${items.length - fail} of ${items.length} deleted`));
 }
 
 export function forwardPort(ctx: string, namespace: string, kind: "pod" | "service", name: string, port: number) {

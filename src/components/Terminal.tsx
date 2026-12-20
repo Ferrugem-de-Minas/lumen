@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -51,7 +52,7 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
       tab.mode === "pod"
         ? api.termPod(tab.ctx!, tab.target.namespace!, tab.target.pod!, tab.target.container)
         : tab.mode === "node"
-          ? (term.writeln("\x1b[2mCriando o pod de shell no nó… isso pode levar alguns segundos.\x1b[0m"), api.termNode(tab.ctx!, tab.target.node!))
+          ? (term.writeln(`\x1b[2m${tr("Criando o pod de shell no nó… isso pode levar alguns segundos.", "Creating the node shell pod… this may take a few seconds.")}\x1b[0m`), api.termNode(tab.ctx!, tab.target.node!))
           : api.termLocal(tab.ctx, null);
 
     opening
@@ -62,7 +63,7 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
         offData = termChannel.on(id, (m) => term.write(b64ToBytes(m.data)));
         offExit = termExitChannel.on(id, (m) => {
           setStatus("closed");
-          term.writeln(`\r\n\x1b[2m[sessão encerrada${m.message ? `: ${m.message}` : ""}]\x1b[0m`);
+          term.writeln(tr(`\r\n\x1b[2m[sessão encerrada${m.message ? `: ${m.message}` : ""}]\x1b[0m`, `\r\n\x1b[2m[session ended${m.message ? `: ${m.message}` : ""}]\x1b[0m`));
         });
         api.termResize(id, term.cols, term.rows);
       })
@@ -100,7 +101,7 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
 
   return (
     <div className="term-wrap">
-      {status === "opening" && <div className="term-status">conectando…</div>}
+      {status === "opening" && <div className="term-status">{tr("conectando…", "connecting…")}</div>}
       <div className="term-host" ref={host} />
     </div>
   );

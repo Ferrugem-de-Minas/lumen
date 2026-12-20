@@ -100,7 +100,7 @@ fn client_builder(profile: &SsoProfile) -> AppResult<reqwest::ClientBuilder> {
         .user_agent(concat!("lumen/", env!("CARGO_PKG_VERSION")));
     if let Some(ca) = profile.ca_file.as_ref().filter(|s| !s.trim().is_empty()) {
         let pem = std::fs::read(crate::kubeconfig::expand_home(ca))
-            .map_err(|e| AppError::msg(format!("sso: não consegui ler a CA {ca}: {e}")))?;
+            .map_err(|e| AppError::msg(crate::trf!("sso: não consegui ler a CA {ca}: {e}", "sso: couldn't read the CA {ca}: {e}")))?;
         for cert in reqwest::Certificate::from_pem_bundle(&pem)? {
             b = b.add_root_certificate(cert);
         }
@@ -116,18 +116,18 @@ pub async fn discover(http: &reqwest::Client, issuer: &str) -> AppResult<Provide
     let issuer = normalize_issuer(issuer);
     let url = format!("{issuer}/.well-known/openid-configuration");
     let resp = http.get(&url).send().await.map_err(|e| {
-        AppError::msg(format!("sso: não consegui acessar o issuer {issuer}: {}", crate::sso::error_chain(&e)))
+        AppError::msg(crate::trf!("sso: não consegui acessar o issuer {issuer}: {}", "sso: couldn't reach the issuer {issuer}: {}", crate::sso::error_chain(&e)))
     })?;
     if !resp.status().is_success() {
-        return Err(AppError::msg(format!(
-            "sso: o issuer respondeu {} em {url}. No Keycloak o issuer é https://HOST/realms/NOME_DO_REALM",
+        return Err(AppError::msg(crate::trf!(
+            "sso: o issuer respondeu {} em {url}. No Keycloak o issuer é https://HOST/realms/NOME_DO_REALM", "sso: the issuer responded {} at {url}. In Keycloak the issuer is https://HOST/realms/REALM_NAME",
             resp.status()
         )));
     }
     let meta: ProviderMetadata = resp.json().await?;
     if normalize_issuer(&meta.issuer) != issuer {
-        return Err(AppError::msg(format!(
-            "sso: o issuer anunciado ({}) é diferente do configurado ({issuer})",
+        return Err(AppError::msg(crate::trf!(
+            "sso: o issuer anunciado ({}) é diferente do configurado ({issuer})", "sso: the announced issuer ({}) is different from the configured one ({issuer})",
             meta.issuer
         )));
     }
@@ -212,8 +212,8 @@ pub async fn accepted_scopes(meta: &ProviderMetadata, profile: &SsoProfile, redi
         }
     }
     if !required.is_empty() {
-        return Err(AppError::msg(format!(
-            "sso: o cliente {} não aceita o escopo {}. Remova-o do perfil (Configurações → Login SSO) ou libere-o no Keycloak, na aba Client scopes",
+        return Err(AppError::msg(crate::trf!(
+            "sso: o cliente {} não aceita o escopo {}. Remova-o do perfil (Configurações → Login SSO) ou libere-o no Keycloak, na aba Client scopes", "sso: the client {} doesn't accept the scope {}. Remove it from the profile (Settings → SSO login) or allow it in Keycloak, in the Client scopes tab",
             profile.client_id,
             required.join(", ")
         )));
@@ -243,7 +243,7 @@ async fn token_request(
                 e.error_description.unwrap_or_default()
             )));
         }
-        return Err(AppError::msg(format!("sso: o endpoint de token respondeu {status}: {body}")));
+        return Err(AppError::msg(crate::trf!("sso: o endpoint de token respondeu {status}: {body}", "sso: the token endpoint responded {status}: {body}")));
     }
     Ok(serde_json::from_str(&body)?)
 }
@@ -297,19 +297,19 @@ pub async fn verify_id_token(
     id_token: &str,
 ) -> AppResult<Claims> {
     use jsonwebtoken::{decode, decode_header, jwk::JwkSet, DecodingKey, Validation};
-    let header = decode_header(id_token).map_err(|e| AppError::msg(format!("sso: id_token inválido: {e}")))?;
+    let header = decode_header(id_token).map_err(|e| AppError::msg(crate::trf!("sso: id_token inválido: {e}", "sso: invalid id_token: {e}")))?;
     let jwks: JwkSet = http.get(&meta.jwks_uri).send().await?.error_for_status()?.json().await?;
     let jwk = match &header.kid {
         Some(kid) => jwks.find(kid),
         None => jwks.keys.first(),
     }
-    .ok_or_else(|| AppError::msg("sso: chave do id_token não está no JWKS do provedor"))?;
-    let key = DecodingKey::from_jwk(jwk).map_err(|e| AppError::msg(format!("sso: JWK inválida: {e}")))?;
+    .ok_or_else(|| AppError::msg(crate::i18n::tr("sso: chave do id_token não está no JWKS do provedor", "sso: the id_token key is not in the provider's JWKS")))?;
+    let key = DecodingKey::from_jwk(jwk).map_err(|e| AppError::msg(crate::trf!("sso: JWK inválida: {e}", "sso: invalid JWK: {e}")))?;
     let mut v = Validation::new(header.alg);
     v.set_issuer(&[meta.issuer.as_str()]);
     v.set_audience(&[profile.client_id.as_str()]);
     v.leeway = 30;
-    let data = decode::<Claims>(id_token, &key, &v).map_err(|e| AppError::msg(format!("sso: id_token rejeitado: {e}")))?;
+    let data = decode::<Claims>(id_token, &key, &v).map_err(|e| AppError::msg(crate::trf!("sso: id_token rejeitado: {e}", "sso: id_token rejected: {e}")))?;
     Ok(data.claims)
 }
 

@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ClipboardPaste, FolderPlus, KeyRound, Pin, PinOff, Plug, Search, Settings2, ShieldCheck, SquareTerminal } from "lucide-react";
@@ -16,16 +17,16 @@ export function authLabel(c: ContextInfo, profileName?: string): { text: string;
     case "oidcAuthProvider":
       return { text: "OIDC (auth-provider)", tone: "info" };
     case "clientCertificate":
-      return { text: "certificado", tone: "muted" };
+      return { text: tr("certificado", "certificate"), tone: "muted" };
     case "token":
     case "tokenFile":
       return { text: "token", tone: "muted" };
     case "basic":
-      return { text: "usuário/senha", tone: "warn" };
+      return { text: tr("usuário/senha", "username/password"), tone: "warn" };
     case "authProvider":
       return { text: c.auth.name, tone: "muted" };
     default:
-      return { text: "sem credencial", tone: "warn" };
+      return { text: tr("sem credencial", "no credential"), tone: "warn" };
   }
 }
 
@@ -43,14 +44,14 @@ export function CatalogView() {
   }, [contexts, q]);
 
   const addFile = async () => {
-    const p = await open({ multiple: false, directory: false, title: "Escolha um kubeconfig" });
+    const p = await open({ multiple: false, directory: false, title: tr("Escolha um kubeconfig", "Choose a kubeconfig") });
     if (typeof p === "string") {
       await api.kubeconfigAddPath(p).then((s) => setState({ settings: s }));
       await refreshContexts();
     }
   };
   const addFolder = async () => {
-    const p = await open({ multiple: false, directory: true, title: "Pasta com kubeconfigs" });
+    const p = await open({ multiple: false, directory: true, title: tr("Pasta com kubeconfigs", "Folder with kubeconfigs") });
     if (typeof p === "string") {
       await api.kubeconfigAddPath(p).then((s) => setState({ settings: s }));
       await refreshContexts();
@@ -62,21 +63,21 @@ export function CatalogView() {
       <div className="hero">
         <div>
           <h1>Clusters</h1>
-          <p className="dim">{contexts.length} contextos em {new Set(contexts.map((c) => c.file)).size} kubeconfigs</p>
+          <p className="dim">{contexts.length}{tr(" contextos em ", " contexts in ")}{new Set(contexts.map((c) => c.file)).size} kubeconfigs</p>
         </div>
         <div className="spacer" />
         <div className="search lg">
           <Search size={15} />
-          <input autoFocus placeholder="Buscar cluster" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input autoFocus placeholder={tr("Buscar cluster", "Search clusters")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Button icon={<FolderPlus size={14} />} onClick={addFile}>Arquivo</Button>
-        <Button icon={<FolderPlus size={14} />} onClick={addFolder}>Pasta</Button>
-        <Button icon={<ClipboardPaste size={14} />} onClick={() => setState({ modal: { kind: "paste-kubeconfig" } })}>Colar</Button>
+        <Button icon={<FolderPlus size={14} />} onClick={addFile}>{tr("Arquivo", "File")}</Button>
+        <Button icon={<FolderPlus size={14} />} onClick={addFolder}>{tr("Pasta", "Folder")}</Button>
+        <Button icon={<ClipboardPaste size={14} />} onClick={() => setState({ modal: { kind: "paste-kubeconfig" } })}>{tr("Colar", "Paste")}</Button>
       </div>
 
       {!contexts.length && (
-        <Empty icon={<Plug size={30} />} title="Nenhum kubeconfig encontrado">
-          O Lumen lê <span className="mono">$KUBECONFIG</span> e <span className="mono">~/.kube/config</span>. Adicione um arquivo, uma pasta ou cole um kubeconfig.
+        <Empty icon={<Plug size={30} />} title={tr("Nenhum kubeconfig encontrado", "No kubeconfig found")}>
+          {tr("O Lumen lê ", "Lumen reads ")}<span className="mono">$KUBECONFIG</span> {tr("e", "and")} <span className="mono">~/.kube/config</span>{tr(". Adicione um arquivo, uma pasta ou cole um kubeconfig.", ". Add a file or a folder, or paste a kubeconfig.")}
         </Empty>
       )}
 
@@ -96,45 +97,45 @@ export function CatalogView() {
                       <div className="cat-name" title={c.name}>{contextLabel(c)}</div>
                       {c.alias && <div className="dim small clip">{c.name}</div>}
                     </div>
-                    <span className={`status-dot ${st?.status ?? "idle"}`} title={st?.message ?? st?.status ?? "desconectado"} />
+                    <span className={`status-dot ${st?.status ?? "idle"}`} title={st?.message ?? st?.status ?? tr("desconectado", "disconnected")} />
                   </div>
-                  <div className="mono small dim clip" title={c.server ?? ""}>{c.server ?? "sem server"}</div>
+                  <div className="mono small dim clip" title={c.server ?? ""}>{c.server ?? tr("sem server", "no server")}</div>
                   <div className="row gap6 wrap">
                     <Badge tone={a.tone}>{a.text}</Badge>
                     {c.namespace && <Badge tone="muted">ns {c.namespace}</Badge>}
-                    {c.isCurrent && <Badge tone="info">atual</Badge>}
+                    {c.isCurrent && <Badge tone="info">{tr("atual", "current")}</Badge>}
                   </div>
                   {c.error && <div className="small bad-text">{c.error}</div>}
                   {st?.message && st.status !== "connected" && <div className="small warn-text clip2" title={st.message}>{st.message}</div>}
                   <div className="cat-actions">
                     <Button size="sm" variant="primary" disabled={!!c.error} busy={st?.status === "connecting"} onClick={() => openCluster(c.id)}>
-                      {st?.status === "connected" ? "Abrir" : "Conectar"}
+                      {st?.status === "connected" ? tr("Abrir", "Open") : tr("Conectar", "Connect")}
                     </Button>
                     {c.auth.type === "exec" && c.auth.kubelogin && !c.ssoProfile && (
-                      <Button size="sm" icon={<KeyRound size={13} />} title="Usar o login SSO do Lumen em vez de chamar o kubelogin"
+                      <Button size="sm" icon={<KeyRound size={13} />} title={tr("Usar o login SSO do Lumen em vez de chamar o kubelogin", "Use Lumen's SSO login instead of calling kubelogin")}
                         onClick={async () => {
                           try {
                             const p = await api.ssoImportKubelogin(c.id);
                             setState({ settings: await api.settingsGet() });
                             await refreshContexts();
-                            toast("ok", `Perfil SSO "${p.name}" criado e ligado`, "Faça login uma vez e todos os contextos desse issuer usam o mesmo token.");
+                            toast("ok", tr(`Perfil SSO "${p.name}" criado e ligado`, `SSO profile "${p.name}" created and linked`), tr("Faça login uma vez e todos os contextos desse issuer usam o mesmo token.", "Log in once and all contexts for this issuer use the same token."));
                           } catch (e) {
-                            toast("bad", "Não consegui importar", errMessage(e));
+                            toast("bad", tr("Não consegui importar", "Couldn't import"), errMessage(e));
                           }
                         }}>
-                        Usar SSO
+                        {tr("Usar SSO", "Use SSO")}
                       </Button>
                     )}
                     <div className="spacer" />
-                    <IconButton title="Terminal local com este kubeconfig" onClick={() => openLocalTerminal(c)}><SquareTerminal size={14} /></IconButton>
-                    <IconButton title={c.pinned ? "Desafixar da barra" : "Fixar na barra"} onClick={() => saveSettings((s) => {
+                    <IconButton title={tr("Terminal local com este kubeconfig", "Local terminal with this kubeconfig")} onClick={() => openLocalTerminal(c)}><SquareTerminal size={14} /></IconButton>
+                    <IconButton title={c.pinned ? tr("Desafixar da barra", "Unpin from the bar") : tr("Fixar na barra", "Pin to the bar")} onClick={() => saveSettings((s) => {
                       s.pinnedContexts = c.pinned ? s.pinnedContexts.filter((x) => x !== c.id) : [...s.pinnedContexts, c.id];
                     })}>
                       {c.pinned ? <PinOff size={14} /> : <Pin size={14} />}
                     </IconButton>
-                    <IconButton title="Ajustes do cluster" onClick={() => setState({ modal: { kind: "cluster-settings", payload: { id: c.id } } })}><Settings2 size={14} /></IconButton>
+                    <IconButton title={tr("Ajustes do cluster", "Cluster settings")} onClick={() => setState({ modal: { kind: "cluster-settings", payload: { id: c.id } } })}><Settings2 size={14} /></IconButton>
                   </div>
-                  {prof && <div className="sso-line small"><ShieldCheck size={12} /> autenticado pelo perfil {prof.name}</div>}
+                  {prof && <div className="sso-line small"><ShieldCheck size={12} />{tr(" autenticado pelo perfil ", " authenticated by the profile ")}{prof.name}</div>}
                 </div>
               );
             })}

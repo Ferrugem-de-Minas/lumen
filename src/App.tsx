@@ -1,3 +1,4 @@
+import { tr } from "./lib/i18n";
 import { useEffect } from "react";
 import { PlugZap, ShieldAlert } from "lucide-react";
 import { useStore } from "./store";
@@ -58,16 +59,16 @@ function Content() {
   if (view === "catalog" || !active) return view === "settings" ? <SettingsView /> : <CatalogView />;
   if (view === "settings") return <SettingsView />;
   if (!status || status.status === "connecting") {
-    return <Empty icon={<Spinner />} title="Conectando ao cluster…">Se o kubeconfig usa kubelogin, o navegador pode abrir para o login.</Empty>;
+    return <Empty icon={<Spinner />} title={tr("Conectando ao cluster…", "Connecting to the cluster…")}>{tr("Se o kubeconfig usa kubelogin, o navegador pode abrir para o login.", "If the kubeconfig uses kubelogin, the browser may open for you to log in.")}</Empty>;
   }
   if (status.status !== "connected") {
     const sso = status.status === "sso_login_required";
     return (
-      <Empty icon={sso ? <ShieldAlert size={30} /> : <PlugZap size={30} />} title={sso ? "Login SSO necessário" : status.status === "auth_failed" ? "Falha de autenticação" : status.status === "blocked" ? "Reconexão pausada" : "Cluster inacessível"}>
+      <Empty icon={sso ? <ShieldAlert size={30} /> : <PlugZap size={30} />} title={sso ? tr("Login SSO necessário", "SSO login required") : status.status === "auth_failed" ? tr("Falha de autenticação", "Authentication failed") : status.status === "blocked" ? tr("Reconexão pausada", "Reconnection paused") : tr("Cluster inacessível", "Cluster unreachable")}>
         <p className="mono small">{status.message}</p>
         <div className="row gap6 center">
-          {sso && <Button variant="primary" onClick={ssoLoginForActive}>Entrar com SSO</Button>}
-          <Button onClick={() => openCluster(active, true)}>Tentar de novo</Button>
+          {sso && <Button variant="primary" onClick={ssoLoginForActive}>{tr("Entrar com SSO", "Log in with SSO")}</Button>}
+          <Button onClick={() => openCluster(active, true)}>{tr("Tentar de novo", "Try again")}</Button>
         </div>
       </Empty>
     );
@@ -84,6 +85,6 @@ function Content() {
     case "custom":
       return customRef ? <ResourceView key={`${customRef.group}/${customRef.plural}`} def={genericDef(customRef)} /> : null;
     default:
-      return RESOURCES[view] ? <ResourceView key={view} def={RESOURCES[view]} /> : <Empty title="Página não encontrada" />;
+      return RESOURCES[view] ? <ResourceView key={view} def={RESOURCES[view]} /> : <Empty title={tr("Página não encontrada", "Page not found")} />;
   }
 }

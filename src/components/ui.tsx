@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { ReactNode, useEffect, useRef } from "react";
 import type { Tone } from "../lib/status";
 import { X } from "lucide-react";
@@ -33,7 +34,7 @@ export function IconButton({ children, onClick, title, active, danger }: { child
 }
 
 export function Spinner({ small }: { small?: boolean }) {
-  return <span className={`spinner ${small ? "small" : ""}`} aria-label="carregando" />;
+  return <span className={`spinner ${small ? "small" : ""}`} aria-label={tr("carregando", "loading")} />;
 }
 
 export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
@@ -59,7 +60,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
       <div className={`modal ${wide ? "wide" : ""}`} ref={ref} role="dialog" aria-modal="true">
         <div className="modal-head">
           <div className="modal-title">{title}</div>
-          <IconButton title="Fechar" onClick={onClose}><X size={16} /></IconButton>
+          <IconButton title={tr("Fechar", "Close")} onClick={onClose}><X size={16} /></IconButton>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}

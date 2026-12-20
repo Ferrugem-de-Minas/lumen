@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { Copy, Eye, EyeOff, Network, ScrollText, SquareTerminal, X } from "lucide-react";
 import { api, errMessage } from "../api";
@@ -31,14 +32,14 @@ export function DetailDrawer() {
   const current = obj && obj.metadata.name === detail.name ? obj : null;
 
   return (
-    <aside className="drawer" aria-label="Detalhes">
+    <aside className="drawer" aria-label={tr("Detalhes", "Details")}>
       <div className="drawer-head">
         <div className="drawer-title">
           <div className="kind">{detail.ref.kind}</div>
           <div className="name">{detail.name}</div>
           {detail.namespace && <div className="dim small">namespace {detail.namespace}</div>}
         </div>
-        <IconButton title="Fechar (Esc)" onClick={() => setState({ detail: null })}><X size={16} /></IconButton>
+        <IconButton title={tr("Fechar (Esc)", "Close (Esc)")} onClick={() => setState({ detail: null })}><X size={16} /></IconButton>
       </div>
       {current && (
         <div className="drawer-actions">
@@ -47,10 +48,10 @@ export function DetailDrawer() {
           ))}
         </div>
       )}
-      <Tabs value={tab} onChange={setTab} items={[{ id: "overview", label: "Visão geral" }, { id: "yaml", label: "YAML" }, { id: "events", label: "Eventos" }]} />
+      <Tabs value={tab} onChange={setTab} items={[{ id: "overview", label: tr("Visão geral", "Overview") }, { id: "yaml", label: "YAML" }, { id: "events", label: tr("Eventos", "Events") }]} />
       <div className="drawer-body">
         {!current && !error && <div className="pad"><Spinner /></div>}
-        {error && !current && <Empty title="Não consegui carregar">{error}</Empty>}
+        {error && !current && <Empty title={tr("Não consegui carregar", "Couldn't load")}>{error}</Empty>}
         {current && tab === "overview" && <Overview ctx={ctx} r={detail.ref} o={current} />}
         {current && tab === "yaml" && <YamlTab ctx={ctx} r={detail.ref} o={current} />}
         {current && tab === "events" && <EventsTab ctx={ctx} o={current} />}
@@ -63,17 +64,17 @@ function Overview({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
   return (
     <div className="sections">
       <KindSection ctx={ctx} r={r} o={o} />
-      <Section title="Metadados">
-        <KV k="Criado">{shortTime(o.metadata.creationTimestamp)} <span className="dim">({age(o.metadata.creationTimestamp)})</span></KV>
+      <Section title={tr("Metadados", "Metadata")}>
+        <KV k={tr("Criado", "Created")}>{shortTime(o.metadata.creationTimestamp)} <span className="dim">({age(o.metadata.creationTimestamp)})</span></KV>
         <KV k="UID"><span className="mono small">{o.metadata.uid}</span></KV>
         {o.metadata.ownerReferences?.length ? (
-          <KV k="Dono">
+          <KV k={tr("Dono", "Owner")}>
             {o.metadata.ownerReferences.map((ow) => <OwnerLink key={ow.uid} ctx={ctx} ns={o.metadata.namespace} kind={ow.kind} name={ow.name} />)}
           </KV>
         ) : null}
         {o.metadata.labels && <KV k="Labels"><Labels labels={o.metadata.labels} /></KV>}
         {o.metadata.annotations && (
-          <KV k="Anotações">
+          <KV k={tr("Anotações", "Annotations")}>
             <div className="annotations">
               {Object.entries(o.metadata.annotations).filter(([k]) => k !== "kubectl.kubernetes.io/last-applied-configuration").map(([k, v]) => (
                 <div key={k} className="anno"><span className="mono small">{k}</span><span className="small dim clip2">{v}</span></div>
@@ -83,7 +84,7 @@ function Overview({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
         )}
       </Section>
       {o.status?.conditions?.length ? (
-        <Section title="Condições">
+        <Section title={tr("Condições", "Conditions")}>
           <div className="conds">
             {o.status.conditions.map((c: any) => (
               <div key={c.type} className="cond" title={c.message ?? ""}>
@@ -136,16 +137,16 @@ function KindSection({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject })
       return <DataSection o={o} secret />;
     case "CronJob":
       return (
-        <Section title="Agenda">
+        <Section title={tr("Agenda", "Schedule")}>
           <KV k="Cron"><span className="mono">{o.spec?.schedule}</span>{o.spec?.timeZone && <span className="dim"> ({o.spec.timeZone})</span>}</KV>
-          <KV k="Suspenso">{o.spec?.suspend ? "sim" : "não"}</KV>
-          <KV k="Última">{o.status?.lastScheduleTime ? `${shortTime(o.status.lastScheduleTime)} (${age(o.status.lastScheduleTime)})` : "—"}</KV>
-          <KV k="Concorrência">{o.spec?.concurrencyPolicy ?? "Allow"}</KV>
+          <KV k={tr("Suspenso", "Suspended")}>{o.spec?.suspend ? tr("sim", "yes") : tr("não", "no")}</KV>
+          <KV k={tr("Última", "Last run")}>{o.status?.lastScheduleTime ? `${shortTime(o.status.lastScheduleTime)} (${age(o.status.lastScheduleTime)})` : "—"}</KV>
+          <KV k={tr("Concorrência", "Concurrency")}>{o.spec?.concurrencyPolicy ?? "Allow"}</KV>
         </Section>
       );
     case "Ingress":
       return (
-        <Section title="Regras">
+        <Section title={tr("Regras", "Rules")}>
           {(o.spec?.rules ?? []).map((rule: any, i: number) => (
             <div key={i} className="rule">
               <div className="mono">{rule.host ?? "*"}</div>
@@ -169,15 +170,15 @@ function PodSection({ ctx, o }: { ctx: string; o: KObject }) {
     <>
       <Section title="Pod" right={o.status?.containerStatuses?.length ? <ContainerDots pod={o} /> : null}>
         <KV k="Status"><Badge tone={st.tone}>{st.text}</Badge></KV>
-        <KV k="Nó">{o.spec?.nodeName ? <span className="mono">{o.spec.nodeName}</span> : "—"}</KV>
-        <KV k="IP do pod"><span className="mono">{o.status?.podIP ?? "—"}</span></KV>
+        <KV k={tr("Nó", "Node")}>{o.spec?.nodeName ? <span className="mono">{o.spec.nodeName}</span> : "—"}</KV>
+        <KV k={tr("IP do pod", "Pod IP")}><span className="mono">{o.status?.podIP ?? "—"}</span></KV>
         <KV k="QoS">{o.status?.qosClass}</KV>
         <KV k="Service account">{o.spec?.serviceAccountName}</KV>
       </Section>
       <Section title="Containers">
         {all.map((c: any) => {
           const s: any = statuses.get(c.name);
-          const state = s?.state ? Object.keys(s.state)[0] : "sem status";
+          const state = s?.state ? Object.keys(s.state)[0] : tr("sem status", "no status");
           return (
             <div key={c.name} className="container-card">
               <div className="row">
@@ -192,8 +193,8 @@ function PodSection({ ctx, o }: { ctx: string; o: KObject }) {
               </div>
               <div className="mono small dim clip">{c.image}</div>
               <div className="small">
-                reinícios <span className="mono">{s?.restartCount ?? 0}</span>
-                {s?.lastState?.terminated && <span className="dim"> · último fim: {s.lastState.terminated.reason} ({s.lastState.terminated.exitCode})</span>}
+                {tr("reinícios ", "restarts ")}<span className="mono">{s?.restartCount ?? 0}</span>
+                {s?.lastState?.terminated && <span className="dim">{tr(" · último fim: ", " · last exit: ")}{s.lastState.terminated.reason} ({s.lastState.terminated.exitCode})</span>}
               </div>
               {(c.resources?.requests || c.resources?.limits) && (
                 <div className="small dim">
@@ -203,7 +204,7 @@ function PodSection({ ctx, o }: { ctx: string; o: KObject }) {
               {c.ports?.length ? (
                 <div className="ports">
                   {c.ports.map((p: any) => (
-                    <button key={p.containerPort} className="chip" title="Abrir port-forward" onClick={() => startForward(ctx, o.metadata.namespace!, "pod", o.metadata.name, p.containerPort)}>
+                    <button key={p.containerPort} className="chip" title={tr("Abrir port-forward", "Open port-forward")} onClick={() => startForward(ctx, o.metadata.namespace!, "pod", o.metadata.name, p.containerPort)}>
                       <Network size={12} /> {p.name ? `${p.name} ` : ""}{p.containerPort}/{p.protocol ?? "TCP"}
                     </button>
                   ))}
@@ -241,10 +242,10 @@ function WorkloadSection({ ctx, o }: { ctx: string; o: KObject }) {
   return (
     <>
       <Section title={o.kind ?? "Workload"}>
-        <KV k="Prontos"><Badge tone={r.tone}>{r.text}</Badge></KV>
-        {o.spec?.strategy?.type && <KV k="Estratégia">{o.spec.strategy.type}</KV>}
-        {sel && <KV k="Seletor"><span className="mono small">{selectorString(sel)}</span></KV>}
-        <KV k="Imagens">{images.map((i) => <div key={i} className="mono small clip">{i}</div>)}</KV>
+        <KV k={tr("Prontos", "Ready")}><Badge tone={r.tone}>{r.text}</Badge></KV>
+        {o.spec?.strategy?.type && <KV k={tr("Estratégia", "Strategy")}>{o.spec.strategy.type}</KV>}
+        {sel && <KV k={tr("Seletor", "Selector")}><span className="mono small">{selectorString(sel)}</span></KV>}
+        <KV k={tr("Imagens", "Images")}>{images.map((i) => <div key={i} className="mono small clip">{i}</div>)}</KV>
       </Section>
       <Section title={`Pods${pods ? ` (${pods.length})` : ""}`}>
         {!pods && <Spinner small />}
@@ -274,20 +275,20 @@ function NodeSection({ ctx, o }: { ctx: string; o: KObject }) {
   const onNode = pods.items.filter((p) => p.spec?.nodeName === o.metadata.name);
   return (
     <>
-      <Section title="Nó">
+      <Section title={tr("Nó", "Node")}>
         <KV k="Status"><Badge tone={st.tone}>{st.text}</Badge></KV>
-        <KV k="Endereços">{(o.status?.addresses ?? []).map((a: any) => <div key={a.type + a.address} className="small"><span className="dim">{a.type}</span> <span className="mono">{a.address}</span></div>)}</KV>
-        <KV k="SO">{info.osImage} <span className="dim">({info.architecture})</span></KV>
+        <KV k={tr("Endereços", "Addresses")}>{(o.status?.addresses ?? []).map((a: any) => <div key={a.type + a.address} className="small"><span className="dim">{a.type}</span> <span className="mono">{a.address}</span></div>)}</KV>
+        <KV k={tr("SO", "OS")}>{info.osImage} <span className="dim">({info.architecture})</span></KV>
         <KV k="Kernel"><span className="mono small">{info.kernelVersion}</span></KV>
         <KV k="Runtime"><span className="mono small">{info.containerRuntimeVersion}</span></KV>
         <KV k="Kubelet"><span className="mono small">{info.kubeletVersion}</span></KV>
         {o.spec?.taints?.length ? <KV k="Taints">{o.spec.taints.map((t: any) => <div key={t.key + t.effect} className="mono small">{t.key}{t.value ? `=${t.value}` : ""}:{t.effect}</div>)}</KV> : null}
       </Section>
-      <Section title="Recursos">
+      <Section title={tr("Recursos", "Resources")}>
         <Meter label="CPU" value={u?.cpu ?? 0} max={cpuCores(alloc.cpu)} fmt={cores} />
-        <Meter label="Memória" value={u?.memory ?? 0} max={memBytes(alloc.memory)} fmt={(n) => bytes(n, 1)} />
+        <Meter label={tr("Memória", "Memory")} value={u?.memory ?? 0} max={memBytes(alloc.memory)} fmt={(n) => bytes(n, 1)} />
         <Meter label="Pods" value={onNode.length} max={parseInt(alloc.pods ?? "0")} fmt={(n) => String(Math.round(n))} />
-        {!m && <div className="small dim">Uso real precisa do metrics-server.</div>}
+        {!m && <div className="small dim">{tr("Uso real precisa do metrics-server.", "Actual usage requires metrics-server.")}</div>}
       </Section>
     </>
   );
@@ -296,13 +297,13 @@ function NodeSection({ ctx, o }: { ctx: string; o: KObject }) {
 function ServiceSection({ ctx, o }: { ctx: string; o: KObject }) {
   return (
     <Section title="Service">
-      <KV k="Tipo">{o.spec?.type}</KV>
+      <KV k={tr("Tipo", "Type")}>{o.spec?.type}</KV>
       <KV k="Cluster IP"><span className="mono">{(o.spec?.clusterIPs ?? [o.spec?.clusterIP]).join(", ")}</span></KV>
-      {o.spec?.selector && <KV k="Seletor"><span className="mono small">{selectorString(o.spec.selector)}</span></KV>}
-      <KV k="Portas">
+      {o.spec?.selector && <KV k={tr("Seletor", "Selector")}><span className="mono small">{selectorString(o.spec.selector)}</span></KV>}
+      <KV k={tr("Portas", "Ports")}>
         <div className="ports">
           {(o.spec?.ports ?? []).map((p: any) => (
-            <button key={p.port} className="chip" disabled={!o.spec?.selector} title={o.spec?.selector ? "Abrir port-forward" : "Service sem selector"} onClick={() => startForward(ctx, o.metadata.namespace!, "service", o.metadata.name, p.port)}>
+            <button key={p.port} className="chip" disabled={!o.spec?.selector} title={o.spec?.selector ? tr("Abrir port-forward", "Open port-forward") : tr("Service sem selector", "Service has no selector")} onClick={() => startForward(ctx, o.metadata.namespace!, "service", o.metadata.name, p.port)}>
               <Network size={12} /> {p.name ? `${p.name} ` : ""}{p.port}→{p.targetPort}/{p.protocol ?? "TCP"}
             </button>
           ))}
@@ -323,8 +324,8 @@ function DataSection({ o, secret }: { o: KObject; secret: boolean }) {
     }
   };
   return (
-    <Section title={`Dados (${entries.length})`}>
-      {secret && <KV k="Tipo"><span className="mono small">{o.type}</span></KV>}
+    <Section title={tr(`Dados (${entries.length})`, `Data (${entries.length})`)}>
+      {secret && <KV k={tr("Tipo", "Type")}><span className="mono small">{o.type}</span></KV>}
       {entries.map(([k, v]) => {
         const val = secret ? decode(v) : v;
         const open = !secret || shown.has(k);
@@ -334,17 +335,17 @@ function DataSection({ o, secret }: { o: KObject; secret: boolean }) {
               <span className="mono small strong">{k}</span>
               <div className="spacer" />
               {secret && (
-                <IconButton title={open ? "Ocultar" : "Mostrar"} onClick={() => setShown((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
+                <IconButton title={open ? tr("Ocultar", "Hide") : tr("Mostrar", "Show")} onClick={() => setShown((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
                   {open ? <EyeOff size={13} /> : <Eye size={13} />}
                 </IconButton>
               )}
-              <IconButton title="Copiar valor" onClick={() => navigator.clipboard.writeText(val).then(() => toast("ok", "Copiado"))}><Copy size={13} /></IconButton>
+              <IconButton title={tr("Copiar valor", "Copy value")} onClick={() => navigator.clipboard.writeText(val).then(() => toast("ok", tr("Copiado", "Copied")))}><Copy size={13} /></IconButton>
             </div>
             <pre className="data-val">{open ? val : "••••••••••••"}</pre>
           </div>
         );
       })}
-      {!entries.length && <div className="dim small">Sem dados.</div>}
+      {!entries.length && <div className="dim small">{tr("Sem dados.", "No data.")}</div>}
     </Section>
   );
 }
@@ -362,9 +363,9 @@ function YamlTab({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
 
 function EventsTab({ ctx, o }: { ctx: string; o: KObject }) {
   const { data, error } = usePoll(() => api.events(ctx, o.metadata.namespace, o.metadata.uid), 5000, [o.metadata.uid]);
-  if (error) return <Empty title="Não consegui listar eventos">{error}</Empty>;
+  if (error) return <Empty title={tr("Não consegui listar eventos", "Couldn't list events")}>{error}</Empty>;
   if (!data) return <div className="pad"><Spinner /></div>;
-  if (!data.length) return <Empty title="Nenhum evento recente" />;
+  if (!data.length) return <Empty title={tr("Nenhum evento recente", "No recent events")} />;
   const sorted = [...data].sort((a, b) => new Date(b.lastTimestamp ?? b.eventTime ?? 0).getTime() - new Date(a.lastTimestamp ?? a.eventTime ?? 0).getTime());
   return (
     <div className="events">

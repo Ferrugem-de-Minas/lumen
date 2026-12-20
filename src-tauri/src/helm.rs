@@ -10,7 +10,7 @@ pub fn helm_binary(custom: Option<&str>) -> AppResult<PathBuf> {
         return Ok(PathBuf::from(p));
     }
     which::which("helm").map_err(|_| {
-        AppError::msg("O binário 'helm' não foi encontrado no PATH. Instale o Helm 3 ou defina o caminho nas Configurações.")
+        AppError::msg(crate::i18n::tr("O binário 'helm' não foi encontrado no PATH. Instale o Helm 3 ou defina o caminho nas Configurações.", "The 'helm' binary was not found in the PATH. Install Helm 3 or set its path in Settings."))
     })
 }
 
@@ -42,7 +42,7 @@ impl Helm {
         }
         let out = tokio::time::timeout(std::time::Duration::from_secs(600), child.wait_with_output())
             .await
-            .map_err(|_| AppError::msg("helm demorou mais de 10 minutos"))??;
+            .map_err(|_| AppError::msg(crate::i18n::tr("helm demorou mais de 10 minutos", "helm took more than 10 minutes")))??;
         if !out.status.success() {
             return Err(AppError::msg(String::from_utf8_lossy(&out.stderr).trim().to_string()));
         }

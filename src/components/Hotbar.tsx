@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import logo from "../assets/logo.svg";
 import { LayoutGrid, Settings, ShieldCheck, ShieldAlert } from "lucide-react";
 import { contextLabel, setState, useStore } from "../store";
@@ -31,7 +32,7 @@ export function Hotbar() {
       <div className="logo" title="Lumen">
         <img src={logo} width={26} height={26} alt="" draggable={false} />
       </div>
-      <button className={`hot-btn ${view === "catalog" ? "on" : ""}`} title="Catálogo de clusters" onClick={() => setState({ view: "catalog", detail: null })}>
+      <button className={`hot-btn ${view === "catalog" ? "on" : ""}`} title={tr("Catálogo de clusters", "Cluster catalog")} onClick={() => setState({ view: "catalog", detail: null })}>
         <LayoutGrid size={18} />
       </button>
       <div className="hot-sep" />
@@ -53,11 +54,11 @@ export function Hotbar() {
       </div>
       <div className="spacer-v" />
       {profiles.length > 0 && (
-        <button className="hot-btn" title={anyLogged ? "SSO: conectado" : "SSO: fazer login"} onClick={() => setState({ modal: { kind: "sso-panel" } })}>
+        <button className="hot-btn" title={anyLogged ? tr("SSO: conectado", "SSO: connected") : tr("SSO: fazer login", "SSO: log in")} onClick={() => setState({ modal: { kind: "sso-panel" } })}>
           {anyLogged ? <ShieldCheck size={18} className="ok-text" /> : <ShieldAlert size={18} className="warn-text" />}
         </button>
       )}
-      <button className={`hot-btn ${view === "settings" ? "on" : ""}`} title="Configurações" onClick={() => setState({ view: "settings", detail: null })}>
+      <button className={`hot-btn ${view === "settings" ? "on" : ""}`} title={tr("Configurações", "Settings")} onClick={() => setState({ view: "settings", detail: null })}>
         <Settings size={18} />
       </button>
     </nav>

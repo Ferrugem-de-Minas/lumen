@@ -20,8 +20,8 @@ pub async fn bind(port: u16) -> AppResult<Vec<TcpListener>> {
         }
     }
     if listeners.is_empty() {
-        return Err(AppError::msg(format!(
-            "sso: a porta {port} do callback está ocupada ({}). Feche o kubelogin ou mude a porta no perfil.",
+        return Err(AppError::msg(crate::trf!(
+            "sso: a porta {port} do callback está ocupada ({}). Feche o kubelogin ou mude a porta no perfil.", "sso: the callback port {port} is in use ({}). Close kubelogin or change the port in the profile.",
             last_err.map(|e| e.to_string()).unwrap_or_default()
         )));
     }
@@ -78,13 +78,13 @@ pub async fn wait_for_code(listeners: Vec<TcpListener>, expected_state: String) 
                     let desc = params.get("error_description").cloned().unwrap_or_default();
                     (
                         "400 Bad Request",
-                        page("Login recusado", &html_escape(&format!("{err}: {desc}")), false),
-                        Some(Err(AppError::msg(format!(
-                            "sso: o provedor recusou o login: {err} {desc}{}",
+                        page(crate::i18n::tr("Login recusado", "Login refused"), &html_escape(&format!("{err}: {desc}")), false),
+                        Some(Err(AppError::msg(crate::trf!(
+                            "sso: o provedor recusou o login: {err} {desc}{}", "sso: the provider refused the login: {err} {desc}{}",
                             if crate::sso::oidc::is_scope_error(err, &desc) {
-                                ". Algum escopo do perfil não está liberado no cliente do Keycloak (aba Client scopes); remova-o do perfil ou adicione-o no cliente"
+                                crate::i18n::tr(". Algum escopo do perfil não está liberado no cliente do Keycloak (aba Client scopes); remova-o do perfil ou adicione-o no cliente", ". A scope in the profile is not allowed for the Keycloak client (Client scopes tab); remove it from the profile or add it to the client")
                             } else if err == "unauthorized_client" || desc.contains("redirect") {
-                                ". Confira o Client ID e se http://localhost:PORTA está em Valid redirect URIs no Keycloak"
+                                crate::i18n::tr(". Confira o Client ID e se http://localhost:PORTA está em Valid redirect URIs no Keycloak", ". Check the Client ID and that http://localhost:PORT is in Valid redirect URIs in Keycloak")
                             } else {
                                 ""
                             }
@@ -92,16 +92,16 @@ pub async fn wait_for_code(listeners: Vec<TcpListener>, expected_state: String) 
                     )
                 } else if let (Some(code), Some(state)) = (params.get("code"), params.get("state")) {
                     if state != &expected {
-                        ("400 Bad Request", page("Login inválido", "O parâmetro state não confere. Tente de novo pelo app.", false), None)
+                        ("400 Bad Request", page(crate::i18n::tr("Login inválido", "Invalid login"), crate::i18n::tr("O parâmetro state não confere. Tente de novo pelo app.", "The state parameter doesn't match. Try again from the app."), false), None)
                     } else {
                         (
                             "200 OK",
-                            page("Login concluído", "Você já pode fechar esta aba e voltar para o Lumen.", true),
+                            page(crate::i18n::tr("Login concluído", "Login complete"), crate::i18n::tr("Você já pode fechar esta aba e voltar para o Lumen.", "You can close this tab and go back to Lumen."), true),
                             Some(Ok(CallbackResult { code: code.clone() })),
                         )
                     }
                 } else {
-                    ("404 Not Found", page("Lumen", "Aguardando o retorno do login…", true), None)
+                    ("404 Not Found", page("Lumen", crate::i18n::tr("Aguardando o retorno do login…", "Waiting for the login callback…"), true), None)
                 };
                 let resp = format!(
                     "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{html}",
@@ -117,7 +117,7 @@ pub async fn wait_for_code(listeners: Vec<TcpListener>, expected_state: String) 
         }));
     }
     drop(tx);
-    let res = rx.recv().await.unwrap_or_else(|| Err(AppError::msg("sso: o servidor de callback parou")));
+    let res = rx.recv().await.unwrap_or_else(|| Err(AppError::msg(crate::i18n::tr("sso: o servidor de callback parou", "sso: the callback server stopped"))));
     for t in tasks {
         t.abort();
     }

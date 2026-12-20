@@ -1,3 +1,4 @@
+import { locale, tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { Download, Pause, Play, Search, Trash2, WrapText } from "lucide-react";
@@ -116,9 +117,9 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
     if (!path) return;
     try {
       await api.logsSave(tab.ctx, tab.namespace, tab.pod, { container, previous, timestamps, follow: false }, path);
-      toast("ok", "Log salvo", path);
+      toast("ok", tr("Log salvo", "Log saved"), path);
     } catch (e) {
-      toast("bad", "Não consegui salvar o log", errMessage(e));
+      toast("bad", tr("Não consegui salvar o log", "Couldn't save the log"), errMessage(e));
     }
   };
 
@@ -147,24 +148,24 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
         )}
         <div className="search sm">
           <Search size={13} />
-          <input placeholder="Filtrar linhas" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input placeholder={tr("Filtrar linhas", "Filter lines")} value={query} onChange={(e) => setQuery(e.target.value)} />
           {query && <span className="dim small">{shown.length}</span>}
         </div>
-        <label className="check"><input type="checkbox" checked={timestamps} onChange={(e) => setTimestamps(e.target.checked)} /> horário</label>
-        <label className="check"><input type="checkbox" checked={previous} onChange={(e) => setPrevious(e.target.checked)} /> execução anterior</label>
+        <label className="check"><input type="checkbox" checked={timestamps} onChange={(e) => setTimestamps(e.target.checked)} />{tr(" horário", " time")}</label>
+        <label className="check"><input type="checkbox" checked={previous} onChange={(e) => setPrevious(e.target.checked)} />{tr(" execução anterior", " previous run")}</label>
         <div className="spacer" />
         <span className={`stream-dot ${state}`} title={state} />
-        <span className="dim small">{lines.length.toLocaleString("pt-BR")} linhas</span>
-        <IconButton title={follow ? "Pausar rolagem" : "Seguir o fim"} onClick={() => { setFollow(!follow); stick.current = true; }} active={follow}>
+        <span className="dim small">{lines.length.toLocaleString(locale)}{tr(" linhas", " lines")}</span>
+        <IconButton title={follow ? tr("Pausar rolagem", "Pause scrolling") : tr("Seguir o fim", "Follow the end")} onClick={() => { setFollow(!follow); stick.current = true; }} active={follow}>
           {follow ? <Pause size={14} /> : <Play size={14} />}
         </IconButton>
-        <IconButton title="Quebrar linhas" onClick={() => setWrap(!wrap)} active={wrap}><WrapText size={14} /></IconButton>
-        <IconButton title="Limpar" onClick={() => { buf.current = []; setLines([]); }}><Trash2 size={14} /></IconButton>
-        <IconButton title="Baixar log completo" onClick={download}><Download size={14} /></IconButton>
+        <IconButton title={tr("Quebrar linhas", "Wrap lines")} onClick={() => setWrap(!wrap)} active={wrap}><WrapText size={14} /></IconButton>
+        <IconButton title={tr("Limpar", "Clear")} onClick={() => { buf.current = []; setLines([]); }}><Trash2 size={14} /></IconButton>
+        <IconButton title={tr("Baixar log completo", "Download full log")} onClick={download}><Download size={14} /></IconButton>
       </div>
       <div className={`logs-body ${wrap ? "wrap" : ""}`} ref={scroller} onScroll={onScroll}>
         {error && <div className="logs-error">{error}</div>}
-        {state === "loading" && <div className="dim pad">carregando logs…</div>}
+        {state === "loading" && <div className="dim pad">{tr("carregando logs…", "loading logs…")}</div>}
         {wrap ? (
           slice.map((l, i) => <div key={i} className={`ll ${level(l)}`}>{hl(l)}</div>)
         ) : (

@@ -1,3 +1,4 @@
+import { locale, tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Lock, MoreHorizontal, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { useStore } from "../store";
@@ -35,7 +36,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     () => [
       {
         key: "name",
-        title: "Nome",
+        title: tr("Nome", "Name"),
         width: "minmax(220px, 2fr)",
         render: (o) => <span className="name-cell" title={o.metadata.name}>{o.metadata.name}</span>,
         sort: (o) => o.metadata.name,
@@ -60,7 +61,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     return [...list].sort((a, b) => {
       const x = f(a, rowCtx);
       const y = f(b, rowCtx);
-      const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true });
+      const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), locale, { numeric: true });
       return r * sort.dir || a.metadata.name.localeCompare(b.metadata.name);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,10 +106,10 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     return (
       <div className="view">
         <ViewHeader def={def} count={0} query={query} setQuery={setQuery} />
-        <Empty icon={forbidden ? <Lock size={28} /> : <ShieldAlert size={28} />} title={forbidden ? "Sem permissão para listar" : sso ? "Autenticação necessária" : "Não consegui carregar"}>
+        <Empty icon={forbidden ? <Lock size={28} /> : <ShieldAlert size={28} />} title={forbidden ? tr("Sem permissão para listar", "No permission to list") : sso ? tr("Autenticação necessária", "Authentication required") : tr("Não consegui carregar", "Couldn't load")}>
           <p className="mono small">{error}</p>
-          {forbidden && def.ref.namespaced && !selectedNs.length && <p>Escolha um namespace no seletor acima: seu usuário pode ter acesso só a alguns.</p>}
-          {sso && <Button variant="primary" onClick={ssoLoginForActive}>Entrar com SSO</Button>}
+          {forbidden && def.ref.namespaced && !selectedNs.length && <p>{tr("Escolha um namespace no seletor acima: seu usuário pode ter acesso só a alguns.", "Choose a namespace in the selector above: your user may only have access to some of them.")}</p>}
+          {sso && <Button variant="primary" onClick={ssoLoginForActive}>{tr("Entrar com SSO", "Log in with SSO")}</Button>}
         </Empty>
       </div>
     );
@@ -119,17 +120,17 @@ export function ResourceView({ def }: { def: ResourceDef }) {
       <ViewHeader def={def} count={filtered.length} total={items.length} query={query} setQuery={setQuery}>
         {checked.size > 0 && (
           <div className="bulk">
-            <span>{checked.size} selecionados</span>
-            <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => confirm(`Excluir ${checked.size} ${def.title.toLowerCase()}?`, "Isso não pode ser desfeito.", async () => { await deleteMany(ctx, def.ref, selectedItems); setChecked(new Set()); }, { danger: true, confirmLabel: "Excluir" })}>
-              Excluir
+            <span>{checked.size}{tr(" selecionados", " selected")}</span>
+            <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => confirm(tr(`Excluir ${checked.size} ${def.title.toLowerCase()}?`, `Delete ${checked.size} ${def.title.toLowerCase()}?`), tr("Isso não pode ser desfeito.", "This can't be undone."), async () => { await deleteMany(ctx, def.ref, selectedItems); setChecked(new Set()); }, { danger: true, confirmLabel: tr("Excluir", "Delete") })}>
+              {tr("Excluir", "Delete")}
             </Button>
           </div>
         )}
       </ViewHeader>
-      {error && <div className="banner warn">{error} — tentando reconectar…</div>}
+      {error && <div className="banner warn">{error}{tr(" — tentando reconectar…", " — trying to reconnect…")}</div>}
       <div className="table" role="table">
         <div className="thead" style={{ gridTemplateColumns: grid }} role="row">
-          <div className="th"><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Selecionar todos" /></div>
+          <div className="th"><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label={tr("Selecionar todos", "Select all")} /></div>
           {columns.map((c) => (
             <div
               key={c.key}
@@ -143,8 +144,8 @@ export function ResourceView({ def }: { def: ResourceDef }) {
           <div className="th" />
         </div>
         <div className="tbody" ref={scroller} onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })}>
-          {loading && <div className="table-loading"><Spinner /> carregando {def.title.toLowerCase()}…</div>}
-          {!loading && !filtered.length && <Empty title={query ? "Nada corresponde à busca" : `Nenhum item em ${def.title}`} />}
+          {loading && <div className="table-loading"><Spinner />{tr(" carregando ", " loading ")}{def.title.toLowerCase()}…</div>}
+          {!loading && !filtered.length && <Empty title={query ? tr("Nada corresponde à busca", "Nothing matches the search") : tr(`Nenhum item em ${def.title}`, `No items in ${def.title}`)} />}
           <div style={{ height: filtered.length * ROW_H, position: "relative" }}>
             {filtered.slice(start, end).map((o, i) => {
               const sel = detail?.name === o.metadata.name && detail?.namespace === o.metadata.namespace && detail.ref.kind === def.ref.kind;
@@ -158,13 +159,13 @@ export function ResourceView({ def }: { def: ResourceDef }) {
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ o, x: e.clientX, y: e.clientY }); }}
                 >
                   <div className="td" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={checked.has(o.metadata.uid)} onChange={() => toggle(o.metadata.uid)} aria-label={`Selecionar ${o.metadata.name}`} />
+                    <input type="checkbox" checked={checked.has(o.metadata.uid)} onChange={() => toggle(o.metadata.uid)} aria-label={tr(`Selecionar ${o.metadata.name}`, `Select ${o.metadata.name}`)} />
                   </div>
                   {columns.map((c) => (
                     <div key={c.key} className={`td ${c.align === "right" ? "right" : ""}`}>{c.render(o, rowCtx)}</div>
                   ))}
                   <div className="td right">
-                    <IconButton title="Ações" onClick={(e) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({ o, x: r.right - 200, y: r.bottom + 4 }); }}>
+                    <IconButton title={tr("Ações", "Actions")} onClick={(e) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({ o, x: r.right - 200, y: r.bottom + 4 }); }}>
                       <MoreHorizontal size={15} />
                     </IconButton>
                   </div>
@@ -193,13 +194,13 @@ function ViewHeader({ def, count, total, query, setQuery, children }: { def: Res
     <div className="view-head">
       <div>
         <h1>{def.title}</h1>
-        <div className="sub mono">{def.ref.group || "core"}/{def.ref.version} · {count}{total != null && total !== count ? ` de ${total}` : ""} itens</div>
+        <div className="sub mono">{def.ref.group || "core"}/{def.ref.version} · {count}{total != null && total !== count ? ` de ${total}` : ""}{tr(" itens", " items")}</div>
       </div>
       <div className="spacer" />
       {children}
       <div className="search">
         <Search size={14} />
-        <input placeholder="Buscar por nome, namespace ou label" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input placeholder={tr("Buscar por nome, namespace ou label", "Search by name, namespace or label")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
     </div>
   );

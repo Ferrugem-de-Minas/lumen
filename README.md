@@ -6,8 +6,7 @@ A "Lens" rewritten in **Tauri 2 + Rust + React**, with a new interface and **SSO
 (Keycloak / OIDC)** built in. Small binary, no Electron, and cluster access written
 in Rust with [kube-rs](https://kube.rs).
 
-> The app interface is currently in Brazilian Portuguese only. Where this page names a button or
-> menu, it shows the Portuguese label with the English meaning.
+The interface follows the system language: Portuguese or English. The screenshots are in Portuguese.
 
 ![Overview](docs/screenshots/visao-geral.png)
 
@@ -56,13 +55,13 @@ works without any changes:
 
 To connect a cluster to SSO:
 
-- **If the kubeconfig already uses kubelogin**: on the cluster card, click **Usar SSO** (Use SSO).
+- **If the kubeconfig already uses kubelogin**: on the cluster card, click **Use SSO**.
   The app creates the profile from the `--oidc-issuer-url`, `--oidc-client-id` and
   `--oidc-extra-scope` arguments and links the context to it. The kubeconfig is not changed.
-- **Manually**: **Configurações → Login SSO → Novo perfil** (Settings → SSO login → New profile).
+- **Manually**: **Settings → SSO login → New profile**.
   Issuer `https://HOST/realms/REALM`, client id equal to the apiserver's `--oidc-client-id`.
-  Then, on the cluster card, **⚙ → Autenticação SSO** (SSO authentication).
-- In **Configurações** (Settings) you can choose to **ask for login when the app opens**.
+  Then, on the cluster card, **⚙ → SSO authentication**.
+- In **Settings** you can choose to **ask for login when the app opens**.
 
 Expected Keycloak configuration (the client used by the cluster):
 

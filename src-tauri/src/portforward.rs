@@ -51,10 +51,10 @@ async fn resolve_target(client: &Client, ns: &str, kind: &str, name: &str, port:
         return Ok((name.to_string(), port));
     }
     let svc: Service = Api::namespaced(client.clone(), ns).get(name).await?;
-    let spec = svc.spec.ok_or_else(|| AppError::msg("Service sem spec"))?;
+    let spec = svc.spec.ok_or_else(|| AppError::msg(crate::i18n::tr("Service sem spec", "Service has no spec")))?;
     let selector = spec.selector.unwrap_or_default();
     if selector.is_empty() {
-        return Err(AppError::msg("Service sem selector: não há pod para encaminhar"));
+        return Err(AppError::msg(crate::i18n::tr("Service sem selector: não há pod para encaminhar", "Service has no selector: there is no pod to forward to")));
     }
     let sel = selector.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(",");
     let sp = spec.ports.unwrap_or_default().into_iter().find(|p| p.port as u16 == port);
@@ -64,7 +64,7 @@ async fn resolve_target(client: &Client, ns: &str, kind: &str, name: &str, port:
         .iter()
         .find(|p| pod_ready(p))
         .or_else(|| list.items.first())
-        .ok_or_else(|| AppError::msg("Nenhum pod atrás deste Service"))?;
+        .ok_or_else(|| AppError::msg(crate::i18n::tr("Nenhum pod atrás deste Service", "No pods behind this Service")))?;
     let target = match sp.and_then(|p| p.target_port) {
         Some(IntOrString::Int(i)) => i as u16,
         Some(IntOrString::String(named)) => pod
@@ -74,7 +74,7 @@ async fn resolve_target(client: &Client, ns: &str, kind: &str, name: &str, port:
                 s.containers.iter().flat_map(|c| c.ports.clone().unwrap_or_default()).find(|cp| cp.name.as_deref() == Some(named.as_str()))
             })
             .map(|cp| cp.container_port as u16)
-            .ok_or_else(|| AppError::msg(format!("Porta nomeada '{named}' não existe no pod")))?,
+            .ok_or_else(|| AppError::msg(crate::trf!("Porta nomeada '{named}' não existe no pod", "The named port '{named}' doesn't exist in the pod")))?,
         None => port,
     };
     Ok((pod.metadata.name.clone().unwrap_or_default(), target))
@@ -99,7 +99,7 @@ impl PortForwardManager {
         resolve_target(&client, &ns, &kind, &name, port).await?;
         let listener = TcpListener::bind(("127.0.0.1", local_port))
             .await
-            .map_err(|e| AppError::msg(format!("Porta local {local_port} indisponível: {e}")))?;
+            .map_err(|e| AppError::msg(crate::trf!("Porta local {local_port} indisponível: {e}", "Local port {local_port} unavailable: {e}")))?;
         let local = listener.local_addr()?.port();
         let id = uuid::Uuid::new_v4().to_string();
         let scheme = if [443, 8443, 6443].contains(&port) { "https" } else { "http" };
@@ -135,7 +135,7 @@ impl PortForwardManager {
                         let (pod, target) = resolve_target(&client, &ns, &kind, &name, port).await?;
                         let pods: Api<Pod> = Api::namespaced(client, &ns);
                         let mut pf = pods.portforward(&pod, &[target]).await?;
-                        let mut upstream = pf.take_stream(target).ok_or_else(|| AppError::msg("stream de port-forward indisponível"))?;
+                        let mut upstream = pf.take_stream(target).ok_or_else(|| AppError::msg(crate::i18n::tr("stream de port-forward indisponível", "port-forward stream unavailable")))?;
                         tokio::select! {
                             _ = tokio::io::copy_bidirectional(&mut sock, &mut upstream) => {}
                             _ = cancel2.cancelled() => {}

@@ -65,7 +65,7 @@ impl TerminalManager {
 
     pub fn write(&self, id: &str, data: &str) -> AppResult<()> {
         let s = self.sessions.lock();
-        let s = s.get(id).ok_or_else(|| AppError::msg("terminal fechado"))?;
+        let s = s.get(id).ok_or_else(|| AppError::msg(crate::i18n::tr("terminal fechado", "terminal closed")))?;
         let _ = s.stdin.send(data.as_bytes().to_vec());
         Ok(())
     }
@@ -103,8 +103,8 @@ impl TerminalManager {
             let cmd = command.unwrap_or_else(default_pod_shell);
             let result: AppResult<()> = async {
                 let mut proc = api.exec(&pod, cmd, &ap).await?;
-                let mut stdin = proc.stdin().ok_or_else(|| AppError::msg("sem stdin"))?;
-                let mut stdout = proc.stdout().ok_or_else(|| AppError::msg("sem stdout"))?;
+                let mut stdin = proc.stdin().ok_or_else(|| AppError::msg(crate::i18n::tr("sem stdin", "no stdin")))?;
+                let mut stdout = proc.stdout().ok_or_else(|| AppError::msg(crate::i18n::tr("sem stdout", "no stdout")))?;
                 let mut size = proc.terminal_size();
                 let status = proc.take_status();
                 let app2 = app.clone();
@@ -133,7 +133,7 @@ impl TerminalManager {
                 if let Some(st) = status {
                     if let Some(s) = st.await {
                         if s.status.as_deref() == Some("Failure") {
-                            return Err(AppError::msg(s.message.unwrap_or_else(|| "o processo terminou com erro".into())));
+                            return Err(AppError::msg(s.message.unwrap_or_else(|| crate::i18n::tr("o processo terminou com erro", "the process ended with an error").into())));
                         }
                     }
                 }
@@ -157,7 +157,7 @@ impl TerminalManager {
         let os = n.status.as_ref().and_then(|s| s.node_info.as_ref()).map(|i| i.operating_system.clone()).unwrap_or_default();
         let os_image = n.status.as_ref().and_then(|s| s.node_info.as_ref()).map(|i| i.os_image.clone()).unwrap_or_default();
         if os == "windows" {
-            return Err(AppError::msg("Shell em nó Windows ainda não é suportado"));
+            return Err(AppError::msg(crate::i18n::tr("Shell em nó Windows ainda não é suportado", "Shells on Windows nodes are not supported yet")));
         }
         let args: Vec<&str> = if os_image.starts_with("Bottlerocket OS") {
             vec!["-t", "1", "-m", "-u", "-i", "-n", "-p", "--", "apiclient", "exec", "admin", "bash", "-l"]
@@ -189,7 +189,7 @@ impl TerminalManager {
         let wait = tokio::time::timeout(std::time::Duration::from_secs(120), await_condition(api.clone(), &name, conditions::is_pod_running())).await;
         if !matches!(wait, Ok(Ok(_))) {
             let _ = api.delete(&name, &DeleteParams::default()).await;
-            return Err(AppError::msg("O pod de shell do nó não ficou pronto em 2 minutos (imagem, permissão ou PSA?)"));
+            return Err(AppError::msg(crate::i18n::tr("O pod de shell do nó não ficou pronto em 2 minutos (imagem, permissão ou PSA?)", "The node shell pod wasn't ready within 2 minutes (image, permission or PSA?)")));
         }
         Ok(self.open_attach(app, client, name, api))
     }
@@ -204,8 +204,8 @@ impl TerminalManager {
             let ap = AttachParams { container: Some("shell".into()), stdin: true, stdout: true, stderr: false, tty: true, ..Default::default() };
             let result: AppResult<()> = async {
                 let mut proc = attach_api.attach(&name, &ap).await?;
-                let mut stdin = proc.stdin().ok_or_else(|| AppError::msg("sem stdin"))?;
-                let mut stdout = proc.stdout().ok_or_else(|| AppError::msg("sem stdout"))?;
+                let mut stdin = proc.stdin().ok_or_else(|| AppError::msg(crate::i18n::tr("sem stdin", "no stdin")))?;
+                let mut stdout = proc.stdout().ok_or_else(|| AppError::msg(crate::i18n::tr("sem stdout", "no stdout")))?;
                 let mut size = proc.terminal_size();
                 let app2 = app.clone();
                 let tid2 = tid.clone();

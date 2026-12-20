@@ -155,7 +155,7 @@ pub async fn get_yaml(client: Client, r: &ResourceRef, ns: Option<&str>, name: &
 pub async fn replace_yaml(client: Client, r: &ResourceRef, ns: Option<&str>, name: &str, yaml: &str) -> AppResult<Value> {
     let obj: DynamicObject = serde_yaml::from_str(yaml)?;
     if obj.metadata.name.as_deref() != Some(name) {
-        return Err(AppError::msg("O nome do objeto no YAML não pode mudar ao editar"));
+        return Err(AppError::msg(crate::i18n::tr("O nome do objeto no YAML não pode mudar ao editar", "The object name in the YAML can't change while editing")));
     }
     let out = api(client, r, ns).replace(name, &PostParams { field_manager: Some(FIELD_MANAGER.into()), ..Default::default() }, &obj).await?;
     Ok(to_value(&out, r))
@@ -184,7 +184,7 @@ pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResu
     let mut out = vec![];
     for v in docs {
         let obj: DynamicObject = serde_yaml::from_value(v)?;
-        let tm = obj.types.clone().ok_or_else(|| AppError::msg("Documento sem apiVersion/kind"))?;
+        let tm = obj.types.clone().ok_or_else(|| AppError::msg(crate::i18n::tr("Documento sem apiVersion/kind", "Document without apiVersion/kind")))?;
         let name = obj.metadata.name.clone().unwrap_or_default();
         let (group, version) = match tm.api_version.split_once('/') {
             Some((g, v)) => (g.to_string(), v.to_string()),
@@ -193,7 +193,7 @@ pub async fn apply_yaml(client: Client, yaml: &str, default_ns: &str) -> AppResu
         let gvk = GroupVersionKind::gvk(&group, &version, &tm.kind);
         let mut res = ApplyResult { kind: tm.kind.clone(), name: name.clone(), namespace: None, ok: false, message: None };
         let Some((ar, caps)) = discovery.resolve_gvk(&gvk) else {
-            res.message = Some(format!("Tipo {}/{} não existe no cluster", tm.api_version, tm.kind));
+            res.message = Some(crate::trf!("Tipo {}/{} não existe no cluster", "The type {}/{} doesn't exist in the cluster", tm.api_version, tm.kind));
             out.push(res);
             continue;
         };

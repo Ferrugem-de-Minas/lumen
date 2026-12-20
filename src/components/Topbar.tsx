@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Command, Layers, Plus, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
 import { contextLabel, setState, useStore } from "../store";
@@ -6,7 +7,7 @@ import { NAV, RESOURCES } from "../catalog";
 import { Button, IconButton } from "./ui";
 
 function viewTitle(view: string, customKind?: string) {
-  if (view === "custom") return customKind ?? "Recurso";
+  if (view === "custom") return customKind ?? tr("Recurso", "Resource");
   if (RESOURCES[view]) return RESOURCES[view].title;
   for (const g of NAV) for (const i of g.items) if (i.id === view) return i.title;
   if (view === "port-forwards") return "Port forwards";
@@ -31,22 +32,22 @@ export function Topbar() {
             <span className="crumb strong">{viewTitle(view, customRef?.kind)}</span>
           </>
         ) : (
-          <span className="crumb strong">{view === "settings" ? "Configurações" : "Catálogo"}</span>
+          <span className="crumb strong">{view === "settings" ? tr("Configurações", "Settings") : tr("Catálogo", "Catalog")}</span>
         )}
       </div>
       <div className="spacer" />
       {inCluster && status?.status === "connected" && <NamespacePicker ctx={active!} />}
       {inCluster && status?.status === "connected" && (
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => openCreate(active!)}>Criar</Button>
+        <Button size="sm" icon={<Plus size={14} />} onClick={() => openCreate(active!)}>{tr("Criar", "Create")}</Button>
       )}
       {inCluster && (
         <>
-          <IconButton title="Reconectar" onClick={() => openCluster(active!, true)}><RefreshCw size={15} /></IconButton>
-          <IconButton title="Desconectar" onClick={() => disconnectCluster(active!)}><Unplug size={15} /></IconButton>
+          <IconButton title={tr("Reconectar", "Reconnect")} onClick={() => openCluster(active!, true)}><RefreshCw size={15} /></IconButton>
+          <IconButton title={tr("Desconectar", "Disconnect")} onClick={() => disconnectCluster(active!)}><Unplug size={15} /></IconButton>
         </>
       )}
-      <IconButton title="Terminal local" onClick={() => openLocalTerminal(inCluster ? ctx ?? null : null)}><SquareTerminal size={15} /></IconButton>
-      <button className="palette-hint" onClick={() => setState({ palette: true })} title="Paleta de comandos">
+      <IconButton title={tr("Terminal local", "Local terminal")} onClick={() => openLocalTerminal(inCluster ? ctx ?? null : null)}><SquareTerminal size={15} /></IconButton>
+      <button className="palette-hint" onClick={() => setState({ palette: true })} title={tr("Paleta de comandos", "Command palette")}>
         <Command size={12} /> K
       </button>
     </header>
@@ -70,7 +71,7 @@ function NamespacePicker({ ctx }: { ctx: string }) {
   const list = useMemo(() => all.filter((n) => n.includes(q.toLowerCase())), [all, q]);
   const set = (v: string[]) => setState((s) => ({ selectedNs: { ...s.selectedNs, [ctx]: v } }));
   const toggle = (n: string, multi: boolean) => set(multi ? (sel.includes(n) ? sel.filter((x) => x !== n) : [...sel, n]) : sel.length === 1 && sel[0] === n ? [] : [n]);
-  const label = !sel.length ? "Todos os namespaces" : sel.length === 1 ? sel[0] : `${sel.length} namespaces`;
+  const label = !sel.length ? tr("Todos os namespaces", "All namespaces") : sel.length === 1 ? sel[0] : `${sel.length} namespaces`;
   return (
     <div className="ns-picker" ref={ref}>
       <button className="ns-btn" onClick={() => setOpen(!open)}>
@@ -80,10 +81,10 @@ function NamespacePicker({ ctx }: { ctx: string }) {
       </button>
       {open && (
         <div className="ns-pop">
-          <input autoFocus className="input sm" placeholder="Filtrar namespaces" value={q} onChange={(e) => setQ(e.target.value)}
+          <input autoFocus className="input sm" placeholder={tr("Filtrar namespaces", "Filter namespaces")} value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { toggle(list[0], e.metaKey || e.ctrlKey); setOpen(false); } }} />
           <button className={`ns-item ${!sel.length ? "on" : ""}`} onClick={() => { set([]); setOpen(false); }}>
-            <Check size={13} className="ck" /> Todos os namespaces
+            <Check size={13} className="ck" />{tr(" Todos os namespaces", " All namespaces")}
           </button>
           <div className="ns-list">
             {list.map((n) => (
@@ -92,7 +93,7 @@ function NamespacePicker({ ctx }: { ctx: string }) {
               </button>
             ))}
           </div>
-          <div className="ns-foot dim small">Ctrl/⌘ + clique para escolher vários</div>
+          <div className="ns-foot dim small">{tr("Ctrl/⌘ + clique para escolher vários", "Ctrl/⌘ + click to choose several")}</div>
         </div>
       )}
     </div>

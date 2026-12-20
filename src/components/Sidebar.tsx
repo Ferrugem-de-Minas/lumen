@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { ChevronRight, Network, Search } from "lucide-react";
 import { contextLabel, useStore } from "../store";
@@ -9,11 +10,11 @@ import { avatarColor, initials } from "./Hotbar";
 const BUILTIN_GROUPS = new Set(["", "apps", "batch", "autoscaling", "policy", "networking.k8s.io", "storage.k8s.io", "rbac.authorization.k8s.io", "apiextensions.k8s.io", "scheduling.k8s.io", "discovery.k8s.io", "events.k8s.io", "metrics.k8s.io", "coordination.k8s.io", "node.k8s.io", "certificates.k8s.io", "admissionregistration.k8s.io", "apiregistration.k8s.io", "authentication.k8s.io", "authorization.k8s.io", "flowcontrol.apiserver.k8s.io", "resource.k8s.io", "storagemigration.k8s.io", "internal.apiserver.k8s.io"]);
 
 export const STATUS_PT: Record<string, string> = {
-  connecting: "conectando…",
-  auth_failed: "falha de autenticação",
-  sso_login_required: "login SSO necessário",
-  offline: "inacessível",
-  blocked: "reconexão pausada",
+  connecting: tr("conectando…", "connecting…"),
+  auth_failed: tr("falha de autenticação", "authentication failed"),
+  sso_login_required: tr("login SSO necessário", "SSO login required"),
+  offline: tr("inacessível", "unreachable"),
+  blocked: tr("reconexão pausada", "reconnection paused"),
 };
 
 export function Sidebar() {
@@ -46,12 +47,12 @@ export function Sidebar() {
         <span className="avatar" style={{ background: ctx.color ?? avatarColor(ctx.name) }}>{initials(contextLabel(ctx))}</span>
         <div className="side-title">
           <div className="side-name" title={ctx.name}>{contextLabel(ctx)}</div>
-          <div className="side-sub"><span className={`status-dot ${status?.status ?? "idle"}`} /> {status?.status === "connected" ? status.version : STATUS_PT[status?.status ?? ""] ?? "desconectado"}</div>
+          <div className="side-sub"><span className={`status-dot ${status?.status ?? "idle"}`} /> {status?.status === "connected" ? status.version : STATUS_PT[status?.status ?? ""] ?? tr("desconectado", "disconnected")}</div>
         </div>
       </div>
       <div className="side-search">
         <Search size={13} />
-        <input placeholder="Filtrar menu" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input placeholder={tr("Filtrar menu", "Filter menu")} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="side-scroll">
         {NAV.map((g) => {
@@ -69,7 +70,7 @@ export function Sidebar() {
                   {i.title}
                 </button>
               ))}
-              {open && g.title === "Rede" && (
+              {open && g.title === tr("Rede", "Network") && (
                 <button className={`side-item ${view === "port-forwards" ? "on" : ""}`} onClick={() => navigate("port-forwards")}>
                   <Network size={12} /> Port forwards {forwards > 0 && <span className="count">{forwards}</span>}
                 </button>

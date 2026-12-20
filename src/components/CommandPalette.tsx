@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { contextLabel, getState, setState, useStore } from "../store";
@@ -54,14 +55,14 @@ export function CommandPalette() {
     if (active) {
       for (const g of NAV) for (const it of g.items) out.push({ id: `nav:${it.id}`, title: it.title, hint: g.title, run: () => navigate(it.id) });
       for (const r of apiRes) if (r.group && r.verbs.includes("list") && !NAV.some((g) => g.items.some((x) => x.title === r.kind))) out.push({ id: `crd:${r.group}/${r.plural}`, title: r.kind, hint: r.group, run: () => navigate("custom", r) });
-      out.push({ id: "create", title: "Criar recurso a partir de YAML", hint: "ação", run: () => openCreate(active) });
-      out.push({ id: "pf", title: "Port forwards", hint: "Rede", run: () => navigate("port-forwards") });
+      out.push({ id: "create", title: tr("Criar recurso a partir de YAML", "Create resource from YAML"), hint: tr("ação", "action"), run: () => openCreate(active) });
+      out.push({ id: "pf", title: "Port forwards", hint: tr("Rede", "Network"), run: () => navigate("port-forwards") });
     }
     for (const c of contexts) out.push({ id: `ctx:${c.id}`, title: contextLabel(c), hint: "cluster", run: () => openCluster(c.id, true) });
-    out.push({ id: "term", title: "Novo terminal local", hint: "ação", run: () => openLocalTerminal(getState().contexts.find((c) => c.id === getState().active) ?? null) });
-    for (const p of profiles) out.push({ id: `sso:${p.id}`, title: `Entrar com ${p.name}`, hint: "SSO", run: () => ssoLogin(p.id) });
-    out.push({ id: "catalog", title: "Catálogo de clusters", hint: "navegação", run: () => setState({ view: "catalog" }) });
-    out.push({ id: "settings", title: "Configurações", hint: "navegação", run: () => setState({ view: "settings" }) });
+    out.push({ id: "term", title: tr("Novo terminal local", "New local terminal"), hint: tr("ação", "action"), run: () => openLocalTerminal(getState().contexts.find((c) => c.id === getState().active) ?? null) });
+    for (const p of profiles) out.push({ id: `sso:${p.id}`, title: tr(`Entrar com ${p.name}`, `Log in with ${p.name}`), hint: "SSO", run: () => ssoLogin(p.id) });
+    out.push({ id: "catalog", title: tr("Catálogo de clusters", "Cluster catalog"), hint: tr("navegação", "navigation"), run: () => setState({ view: "catalog" }) });
+    out.push({ id: "settings", title: tr("Configurações", "Settings"), hint: tr("navegação", "navigation"), run: () => setState({ view: "settings" }) });
     return out;
   }, [contexts, active, profiles, apiRes]);
 
@@ -78,10 +79,10 @@ export function CommandPalette() {
   };
   return (
     <div className="palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setState({ palette: false })}>
-      <div className="palette" role="dialog" aria-label="Paleta de comandos">
+      <div className="palette" role="dialog" aria-label={tr("Paleta de comandos", "Command palette")}>
         <div className="palette-input">
           <Search size={16} />
-          <input ref={input} value={q} placeholder="Ir para recurso, cluster ou ação…" onChange={(e) => { setQ(e.target.value); setI(0); }}
+          <input ref={input} value={q} placeholder={tr("Ir para recurso, cluster ou ação…", "Go to a resource, cluster or action…")} onChange={(e) => { setQ(e.target.value); setI(0); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") setState({ palette: false });
               if (e.key === "ArrowDown") { e.preventDefault(); setI((x) => Math.min(list.length - 1, x + 1)); }
@@ -96,7 +97,7 @@ export function CommandPalette() {
               <span className="dim small">{c.hint}</span>
             </button>
           ))}
-          {!list.length && <div className="pad dim">Nada encontrado</div>}
+          {!list.length && <div className="pad dim">{tr("Nada encontrado", "Nothing found")}</div>}
         </div>
       </div>
     </div>

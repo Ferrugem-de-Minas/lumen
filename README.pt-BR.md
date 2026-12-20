@@ -6,6 +6,8 @@ Um "Lens" reescrito em **Tauri 2 + Rust + React**, com interface nova e **login 
 (Keycloak / OIDC)** pronto. Binário pequeno, sem Electron, e o acesso ao cluster feito
 em Rust com [kube-rs](https://kube.rs).
 
+A interface segue o idioma do sistema: português ou inglês.
+
 ![Visão geral](docs/screenshots/visao-geral.png)
 
 ## O que tem

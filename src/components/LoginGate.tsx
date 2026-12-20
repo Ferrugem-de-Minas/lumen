@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { LogIn } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
@@ -17,15 +18,15 @@ export function LoginGate({ profileId }: { profileId: string }) {
           <polygon points="16,10.5 20.8,13.25 20.8,18.75 16,21.5 11.2,18.75 11.2,13.25" fill="#5eead4" />
         </svg>
         <h1>Lumen</h1>
-        <p className="dim">Entre com sua conta corporativa para acessar os clusters.</p>
+        <p className="dim">{tr("Entre com sua conta corporativa para acessar os clusters.", "Log in with your company account to access the clusters.")}</p>
         {st?.loggingIn ? (
           <>
-            <div className="row gap6"><Spinner small /> Aguardando o login no navegador…</div>
+            <div className="row gap6"><Spinner small />{tr(" Aguardando o login no navegador…", " Waiting for the login in the browser…")}</div>
             <LoginLink st={st} />
-            <Button variant="ghost" onClick={() => api.ssoCancel(profileId)}>Cancelar</Button>
+            <Button variant="ghost" onClick={() => api.ssoCancel(profileId)}>{tr("Cancelar", "Cancel")}</Button>
           </>
         ) : (
-          <Button variant="primary" icon={<LogIn size={15} />} onClick={() => ssoLogin(profileId)}>Entrar com {profile?.name ?? "SSO"}</Button>
+          <Button variant="primary" icon={<LogIn size={15} />} onClick={() => ssoLogin(profileId)}>{tr("Entrar com ", "Log in with ")}{profile?.name ?? "SSO"}</Button>
         )}
         {st?.error && <p className="small bad-text gate-err">{st.error}</p>}
         <p className="small dim mono">{profile?.issuerUrl}</p>

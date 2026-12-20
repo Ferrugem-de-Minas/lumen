@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useState } from "react";
 import { KeyRound, LogIn, LogOut, ShieldCheck } from "lucide-react";
 import { api, errMessage } from "../api";
@@ -41,17 +42,17 @@ function ConfirmModal({ title, body, onConfirm, danger, confirmLabel, onClose }:
     <Modal title={title} onClose={onClose}
       footer={<>
         <div className="spacer" />
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+        <Button variant="ghost" onClick={onClose}>{tr("Cancelar", "Cancel")}</Button>
         <Button variant={danger ? "danger" : "primary"} busy={busy} onClick={async () => {
           setBusy(true);
           try {
             await onConfirm();
             onClose();
           } catch (e) {
-            toast("bad", "Falhou", errMessage(e));
+            toast("bad", tr("Falhou", "Failed"), errMessage(e));
             setBusy(false);
           }
-        }}>{confirmLabel ?? "Confirmar"}</Button>
+        }}>{confirmLabel ?? tr("Confirmar", "Confirm")}</Button>
       </>}>
       <div className="small">{body}</div>
     </Modal>
@@ -61,19 +62,19 @@ function ConfirmModal({ title, body, onConfirm, danger, confirmLabel, onClose }:
 function ScaleModal({ ctx, ref, obj, onClose }: any) {
   const [n, setN] = useState<number>(obj.spec?.replicas ?? 1);
   return (
-    <Modal title={`Escalar ${obj.kind} ${obj.metadata.name}`} onClose={onClose}
+    <Modal title={tr(`Escalar ${obj.kind} ${obj.metadata.name}`, `Scale ${obj.kind} ${obj.metadata.name}`)} onClose={onClose}
       footer={<>
         <div className="spacer" />
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+        <Button variant="ghost" onClick={onClose}>{tr("Cancelar", "Cancel")}</Button>
         <Button variant="primary" onClick={async () => {
           try {
             await api.scale(ctx, ref, obj.metadata.namespace, obj.metadata.name, n);
-            toast("ok", `${obj.metadata.name} com ${n} réplicas`);
+            toast("ok", tr(`${obj.metadata.name} com ${n} réplicas`, `${obj.metadata.name} with ${n} replicas`));
             onClose();
           } catch (e) {
-            toast("bad", "Não consegui escalar", errMessage(e));
+            toast("bad", tr("Não consegui escalar", "Couldn't scale"), errMessage(e));
           }
-        }}>Aplicar</Button>
+        }}>{tr("Aplicar", "Apply")}</Button>
       </>}>
       <div className="scale">
         <button className="scale-btn" onClick={() => setN(Math.max(0, n - 1))}>−</button>
@@ -81,7 +82,7 @@ function ScaleModal({ ctx, ref, obj, onClose }: any) {
         <button className="scale-btn" onClick={() => setN(n + 1)}>+</button>
       </div>
       <input type="range" min={0} max={Math.max(10, n * 2)} value={n} onChange={(e) => setN(parseInt(e.target.value))} className="range" />
-      <div className="small dim">Atual: {obj.spec?.replicas ?? 0} · prontos: {obj.status?.readyReplicas ?? 0}</div>
+      <div className="small dim">{tr("Atual: ", "Current: ")}{obj.spec?.replicas ?? 0}{tr(" · prontos: ", " · ready: ")}{obj.status?.readyReplicas ?? 0}</div>
     </Modal>
   );
 }
@@ -93,16 +94,16 @@ function ForwardModal({ ctx, namespace, kind, name, ports, onClose }: any) {
     <Modal title={`Port-forward ${kind}/${name}`} onClose={onClose}
       footer={<>
         <div className="spacer" />
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button variant="primary" onClick={async () => { const f = await startForward(ctx, namespace, kind, name, port, local ? parseInt(local) : undefined); if (f) onClose(); }}>Iniciar</Button>
+        <Button variant="ghost" onClick={onClose}>{tr("Cancelar", "Cancel")}</Button>
+        <Button variant="primary" onClick={async () => { const f = await startForward(ctx, namespace, kind, name, port, local ? parseInt(local) : undefined); if (f) onClose(); }}>{tr("Iniciar", "Start")}</Button>
       </>}>
       <div className="form-grid">
-        <Field label="Porta remota">
+        <Field label={tr("Porta remota", "Remote port")}>
           <select className="select" value={port} onChange={(e) => setPort(parseInt(e.target.value))}>
             {ports.map((p: number) => <option key={p} value={p}>{p}</option>)}
           </select>
         </Field>
-        <Field label="Porta local" hint="Vazio escolhe uma porta livre"><input className="input mono" value={local} onChange={(e) => setLocal(e.target.value.replace(/\D/g, ""))} placeholder="auto" /></Field>
+        <Field label={tr("Porta local", "Local port")} hint={tr("Vazio escolhe uma porta livre", "Leave empty to choose a free port")}><input className="input mono" value={local} onChange={(e) => setLocal(e.target.value.replace(/\D/g, ""))} placeholder="auto" /></Field>
       </div>
     </Modal>
   );
@@ -112,23 +113,23 @@ function PasteKubeconfig({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("meu-cluster");
   const [yaml, setYaml] = useState("");
   return (
-    <Modal wide title="Colar kubeconfig" onClose={onClose}
+    <Modal wide title={tr("Colar kubeconfig", "Paste kubeconfig")} onClose={onClose}
       footer={<>
         <div className="spacer" />
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+        <Button variant="ghost" onClick={onClose}>{tr("Cancelar", "Cancel")}</Button>
         <Button variant="primary" disabled={!yaml.trim()} onClick={async () => {
           try {
             setState({ settings: await api.kubeconfigAddText(name, yaml) });
             await refreshContexts();
-            toast("ok", "Kubeconfig adicionado");
+            toast("ok", tr("Kubeconfig adicionado", "Kubeconfig added"));
             onClose();
           } catch (e) {
-            toast("bad", "Kubeconfig inválido", errMessage(e));
+            toast("bad", tr("Kubeconfig inválido", "Invalid kubeconfig"), errMessage(e));
           }
-        }}>Adicionar</Button>
+        }}>{tr("Adicionar", "Add")}</Button>
       </>}>
-      <Field label="Nome do arquivo"><input className="input mono" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Conteúdo" hint="Fica salvo na pasta de configuração do Lumen com permissão 0600.">
+      <Field label={tr("Nome do arquivo", "File name")}><input className="input mono" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label={tr("Conteúdo", "Contents")} hint={tr("Fica salvo na pasta de configuração do Lumen com permissão 0600.", "Saved in Lumen's configuration folder with 0600 permission.")}>
         <textarea className="input mono code-area" rows={14} value={yaml} onChange={(e) => setYaml(e.target.value)} placeholder="apiVersion: v1&#10;kind: Config&#10;..." />
       </Field>
     </Modal>
@@ -152,27 +153,27 @@ function ClusterSettings({ id, onClose }: { id: string; onClose: () => void }) {
       if (profile) s.contextSso[id] = profile;
       else delete s.contextSso[id];
     });
-    toast("ok", "Ajustes salvos");
+    toast("ok", tr("Ajustes salvos", "Settings saved"));
     onClose();
   };
   return (
-    <Modal title={`Ajustes · ${ctx.name}`} onClose={onClose}
-      footer={<><div className="spacer" /><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button variant="primary" onClick={save}>Salvar</Button></>}>
+    <Modal title={tr(`Ajustes · ${ctx.name}`, `Settings · ${ctx.name}`)} onClose={onClose}
+      footer={<><div className="spacer" /><Button variant="ghost" onClick={onClose}>{tr("Cancelar", "Cancel")}</Button><Button variant="primary" onClick={save}>{tr("Salvar", "Save")}</Button></>}>
       <div className="form-grid">
-        <Field label="Apelido"><input className="input" value={alias} placeholder={ctx.name} onChange={(e) => setAlias(e.target.value)} /></Field>
-        <Field label="Cor">
+        <Field label={tr("Apelido", "Nickname")}><input className="input" value={alias} placeholder={ctx.name} onChange={(e) => setAlias(e.target.value)} /></Field>
+        <Field label={tr("Cor", "Color")}>
           <div className="swatches">
-            <button className={`swatch none ${!color ? "on" : ""}`} onClick={() => setColor("")} title="Automática" />
+            <button className={`swatch none ${!color ? "on" : ""}`} onClick={() => setColor("")} title={tr("Automática", "Automatic")} />
             {COLORS.map((c) => <button key={c} className={`swatch ${color === c ? "on" : ""}`} style={{ background: c }} onClick={() => setColor(c)} title={c} />)}
           </div>
         </Field>
-        <Field label="Autenticação SSO" hint="Ligado a um perfil, o Lumen envia o token do Keycloak no lugar da credencial do kubeconfig (o kubeconfig não é alterado).">
+        <Field label={tr("Autenticação SSO", "SSO authentication")} hint={tr("Ligado a um perfil, o Lumen envia o token do Keycloak no lugar da credencial do kubeconfig (o kubeconfig não é alterado).", "When linked to a profile, Lumen sends the Keycloak token instead of the kubeconfig credential (the kubeconfig is not changed).")}>
           <div className="row gap6">
             <select className="select grow" value={profile} onChange={(e) => setProfile(e.target.value)}>
-              <option value="">Usar a credencial do kubeconfig</option>
+              <option value="">{tr("Usar a credencial do kubeconfig", "Use the kubeconfig credential")}</option>
               {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <Button size="sm" icon={<KeyRound size={13} />} onClick={() => setCreating({ ...EMPTY_PROFILE })}>Novo</Button>
+            <Button size="sm" icon={<KeyRound size={13} />} onClick={() => setCreating({ ...EMPTY_PROFILE })}>{tr("Novo", "New")}</Button>
           </div>
         </Field>
         <div className="small dim mono">{ctx.file}</div>
@@ -186,11 +187,11 @@ function SsoLoginModal({ profileId, contextId, onClose }: { profileId: string; c
   const profile = useStore((s) => s.settings?.ssoProfiles.find((p) => p.id === profileId));
   const st = useStore((s) => s.sso[profileId]);
   return (
-    <Modal title="Sessão SSO necessária" onClose={() => { if (st?.loggingIn) api.ssoCancel(profileId); onClose(); }}
+    <Modal title={tr("Sessão SSO necessária", "SSO session required")} onClose={() => { if (st?.loggingIn) api.ssoCancel(profileId); onClose(); }}
       footer={<>
         <div className="spacer" />
         {st?.loggingIn ? (
-          <Button onClick={() => api.ssoCancel(profileId)} icon={<Spinner small />}>Cancelar</Button>
+          <Button onClick={() => api.ssoCancel(profileId)} icon={<Spinner small />}>{tr("Cancelar", "Cancel")}</Button>
         ) : (
           <Button variant="primary" icon={<LogIn size={14} />} onClick={async () => {
             if (await ssoLogin(profileId)) {
@@ -198,14 +199,14 @@ function SsoLoginModal({ profileId, contextId, onClose }: { profileId: string; c
               const id = contextId ?? getState().active;
               if (id) openCluster(id, true);
             }
-          }}>Entrar com {profile?.name ?? "SSO"}</Button>
+          }}>{tr("Entrar com ", "Log in with ")}{profile?.name ?? "SSO"}</Button>
         )}
       </>}>
       <div className="sso-modal">
         <ShieldCheck size={34} className="accent-text" />
-        <p>Este cluster usa o login <strong>{profile?.name}</strong>. Sua sessão não existe ou expirou.</p>
-        <p className="small dim">O navegador vai abrir na página do Keycloak. Depois do login, volte para o Lumen.</p>
-        {st?.loggingIn && <p className="small">Aguardando o retorno do navegador…</p>}
+        <p>{tr("Este cluster usa o login ", "This cluster uses the login ")}<strong>{profile?.name}</strong>{tr(". Sua sessão não existe ou expirou.", ". Your session doesn't exist or has expired.")}</p>
+        <p className="small dim">{tr("O navegador vai abrir na página do Keycloak. Depois do login, volte para o Lumen.", "The browser will open the Keycloak page. After logging in, come back to Lumen.")}</p>
+        {st?.loggingIn && <p className="small">{tr("Aguardando o retorno do navegador…", "Waiting for the browser…")}</p>}
         <LoginLink st={st} />
         {st?.error && !st.loggingIn && <p className="small bad-text">{st.error}</p>}
       </div>
@@ -217,7 +218,7 @@ function SsoPanel({ onClose }: { onClose: () => void }) {
   const profiles = useStore((s) => s.settings?.ssoProfiles ?? []);
   const sso = useStore((s) => s.sso);
   return (
-    <Modal title="Contas SSO" onClose={onClose} footer={<><div className="spacer" /><Button variant="ghost" onClick={() => { setState({ view: "settings", modal: null }); }}>Gerenciar perfis</Button></>}>
+    <Modal title={tr("Contas SSO", "SSO accounts")} onClose={onClose} footer={<><div className="spacer" /><Button variant="ghost" onClick={() => { setState({ view: "settings", modal: null }); }}>{tr("Gerenciar perfis", "Manage profiles")}</Button></>}>
       <div className="stack">
         {profiles.map((p) => {
           const st = sso[p.id];
@@ -230,12 +231,12 @@ function SsoPanel({ onClose }: { onClose: () => void }) {
                   <div className="small dim">{st?.user?.email ?? p.issuerUrl}</div>
                 </div>
                 <div className="spacer" />
-                {st?.loggedIn ? <Badge tone="ok">ativo até {shortTime(st.expiresAt)}</Badge> : <Badge tone="muted">sem sessão</Badge>}
+                {st?.loggedIn ? <Badge tone="ok">{tr("ativo até ", "active until ")}{shortTime(st.expiresAt)}</Badge> : <Badge tone="muted">{tr("sem sessão", "no session")}</Badge>}
               </div>
               <div className="row gap6">
-                {st?.loggingIn ? <Button size="sm" onClick={() => api.ssoCancel(p.id)}>Cancelar</Button>
-                  : st?.loggedIn ? <Button size="sm" icon={<LogOut size={13} />} onClick={() => api.ssoLogout(p.id)}>Sair</Button>
-                    : <Button size="sm" variant="primary" icon={<LogIn size={13} />} onClick={() => ssoLogin(p.id)}>Entrar</Button>}
+                {st?.loggingIn ? <Button size="sm" onClick={() => api.ssoCancel(p.id)}>{tr("Cancelar", "Cancel")}</Button>
+                  : st?.loggedIn ? <Button size="sm" icon={<LogOut size={13} />} onClick={() => api.ssoLogout(p.id)}>{tr("Sair", "Log out")}</Button>
+                    : <Button size="sm" variant="primary" icon={<LogIn size={13} />} onClick={() => ssoLogin(p.id)}>{tr("Entrar", "Log in")}</Button>}
               </div>
             </div>
           );

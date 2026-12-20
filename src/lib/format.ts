@@ -1,3 +1,4 @@
+import { locale } from "./i18n";
 export function age(ts?: string): string {
   if (!ts) return "—";
   const s = Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 1000));
@@ -60,7 +61,7 @@ export function memBytes(q?: string): number {
 export function shortTime(ts?: string | number | null): string {
   if (!ts) return "—";
   const d = typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
-  return d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return d.toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
 }
 
 export function plural(n: number, one: string, many: string) {

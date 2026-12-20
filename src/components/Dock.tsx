@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, FileCode2, Plus, ScrollText, SquareTerminal, X } from "lucide-react";
 import { api, errMessage } from "../api";
@@ -45,12 +46,12 @@ export function Dock() {
           >
             {t.kind === "terminal" ? <SquareTerminal size={13} /> : t.kind === "logs" ? <ScrollText size={13} /> : <FileCode2 size={13} />}
             <span className="dock-tab-title">{t.title}</span>
-            <button className="dock-x" title="Fechar aba" onClick={(e) => { e.stopPropagation(); closeDockTab(t.id); }}><X size={12} /></button>
+            <button className="dock-x" title={tr("Fechar aba", "Close tab")} onClick={(e) => { e.stopPropagation(); closeDockTab(t.id); }}><X size={12} /></button>
           </div>
         ))}
-        <IconButton title="Novo terminal local" onClick={() => openLocalTerminal(active ? ctx : null)}><Plus size={14} /></IconButton>
+        <IconButton title={tr("Novo terminal local", "New local terminal")} onClick={() => openLocalTerminal(active ? ctx : null)}><Plus size={14} /></IconButton>
         <div className="spacer" />
-        <IconButton title={dock.open ? "Recolher" : "Expandir"} onClick={toggle}>{dock.open ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</IconButton>
+        <IconButton title={dock.open ? tr("Recolher", "Collapse") : tr("Expandir", "Expand")} onClick={toggle}>{dock.open ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</IconButton>
       </div>
       <div className="dock-body" style={{ display: dock.open ? "block" : "none" }}>
         {dock.tabs.map((t) => (
@@ -85,7 +86,7 @@ function EditPane({ tab }: { tab: Extract<DockTab, { kind: "edit" }> }) {
     api.yaml(tab.ctx, tab.ref, tab.namespace, tab.name).then((y) => {
       setText(y);
       setOrig(y);
-    }).catch((e) => toast("bad", "Não consegui carregar o YAML", errMessage(e)));
+    }).catch((e) => toast("bad", tr("Não consegui carregar o YAML", "Couldn't load the YAML"), errMessage(e)));
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +98,7 @@ function EditPane({ tab }: { tab: Extract<DockTab, { kind: "edit" }> }) {
       toast("ok", `${tab.ref.kind} ${tab.name} salvo`);
       await load();
     } catch (e) {
-      toast("bad", "O cluster recusou a alteração", errMessage(e));
+      toast("bad", tr("O cluster recusou a alteração", "The cluster refused the change"), errMessage(e));
     } finally {
       setBusy(false);
     }
@@ -107,10 +108,10 @@ function EditPane({ tab }: { tab: Extract<DockTab, { kind: "edit" }> }) {
     <div className="editor-pane">
       <div className="editor-bar">
         <span className="mono small dim">{tab.ref.kind} · {tab.namespace ? `${tab.namespace}/` : ""}{tab.name}</span>
-        {dirty && <span className="badge warn">alterado</span>}
+        {dirty && <span className="badge warn">{tr("alterado", "modified")}</span>}
         <div className="spacer" />
-        <Button size="sm" variant="ghost" onClick={load}>Recarregar</Button>
-        <Button size="sm" variant="primary" onClick={saveIt} busy={busy} disabled={!dirty}>Salvar (⌘S)</Button>
+        <Button size="sm" variant="ghost" onClick={load}>{tr("Recarregar", "Reload")}</Button>
+        <Button size="sm" variant="primary" onClick={saveIt} busy={busy} disabled={!dirty}>{tr("Salvar (⌘S)", "Save (⌘S)")}</Button>
       </div>
       <YamlEditor value={text} onChange={setText} onSave={saveIt} dark={dark} />
     </div>
@@ -120,9 +121,9 @@ function EditPane({ tab }: { tab: Extract<DockTab, { kind: "edit" }> }) {
 const TEMPLATE = `apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: exemplo
+  name: ${tr("exemplo", "example")}
 data:
-  chave: valor
+  ${tr("chave: valor", "key: value")}
 `;
 
 function CreatePane({ tab }: { tab: Extract<DockTab, { kind: "create" }> }) {
@@ -139,10 +140,10 @@ function CreatePane({ tab }: { tab: Extract<DockTab, { kind: "create" }> }) {
         toast("ok", `Aplicado: ${res.map((r) => `${r.kind}/${r.name}`).join(", ")}`);
         closeDockTab(tab.id);
       } else {
-        toast("bad", `${bad.length} de ${res.length} documentos falharam`, bad.map((b) => `${b.kind}/${b.name}: ${b.message}`).join("\n"));
+        toast("bad", tr(`${bad.length} de ${res.length} documentos falharam`, `${bad.length} of ${res.length} documents failed`), bad.map((b) => `${b.kind}/${b.name}: ${b.message}`).join("\n"));
       }
     } catch (e) {
-      toast("bad", "Não consegui aplicar", errMessage(e));
+      toast("bad", tr("Não consegui aplicar", "Couldn't apply"), errMessage(e));
     } finally {
       setBusy(false);
     }
@@ -150,9 +151,9 @@ function CreatePane({ tab }: { tab: Extract<DockTab, { kind: "create" }> }) {
   return (
     <div className="editor-pane">
       <div className="editor-bar">
-        <span className="small dim">Cole um ou mais documentos YAML (separados por ---). Aplicado com server-side apply.</span>
+        <span className="small dim">{tr("Cole um ou mais documentos YAML (separados por ---). Aplicado com server-side apply.", "Paste one or more YAML documents (separated by ---). Applied with server-side apply.")}</span>
         <div className="spacer" />
-        <Button size="sm" variant="primary" onClick={apply} busy={busy}>Aplicar (⌘S)</Button>
+        <Button size="sm" variant="primary" onClick={apply} busy={busy}>{tr("Aplicar (⌘S)", "Apply (⌘S)")}</Button>
       </div>
       <YamlEditor value={text} onChange={setText} onSave={apply} dark={dark} />
     </div>
