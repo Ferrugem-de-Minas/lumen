@@ -7,6 +7,7 @@ pub mod i18n;
 pub mod infrastructure;
 pub mod mcp;
 pub mod state;
+mod tray;
 pub mod updater;
 
 use std::path::PathBuf;
@@ -29,6 +30,8 @@ pub fn run() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     tauri::Builder::default()
+        // Primeiro: abrir o Lumen de novo traz de volta a janela que já está rodando (talvez escondida na bandeja).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -43,8 +46,10 @@ pub fn run() {
             app.manage(mcp::McpState::default());
             mcp::start(&handle);
             updater::start(&handle);
+            tray::start(&handle);
             Ok(())
         })
+        .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             settings::settings_get,
             settings::settings_save,

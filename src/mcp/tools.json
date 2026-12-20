@@ -1818,6 +1818,10 @@
         "login_on_open": {
           "type": "string",
           "description": "Id or name of the SSO profile required when the app opens; empty for none."
+        },
+        "close_to_tray": {
+          "type": "boolean",
+          "description": "Closing the window keeps Lumen running in the system tray, until Quit in the tray menu."
         }
       },
       "additionalProperties": false

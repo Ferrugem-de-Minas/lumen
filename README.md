@@ -43,6 +43,9 @@ The interface follows the system language: Portuguese or English.
   click a pod in the legend to hide it).
   While the app is open, on any page, Lumen notifies you when a watched pod breaks (CrashLoopBackOff, OOMKilled,
   ImagePullBackOff...), restarts, stops being ready, gets close to its memory limit or gets a warning event.
+- **System tray**: closing the window keeps Lumen running in the tray, like Slack or a VPN, so port-forwards and
+  pod notifications keep going. Click the icon (or **Open Lumen** in its menu) to bring the window back, and
+  **Quit** to close it for good. Turn it off in **Settings → General**.
 - **Command palette** (Ctrl/⌘+K), dark and light themes.
 
 ## SSO login with Keycloak

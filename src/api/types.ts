@@ -92,6 +92,8 @@ export interface Settings {
   helmPath: string | null;
   /** cluster -> pods and workloads in the pod monitor, as "Kind/namespace/name". */
   watchedPods: Record<string, string[]>;
+  /** Closing the window keeps Lumen running in the system tray. */
+  closeToTray: boolean;
 }
 
 export interface ResourceRef {
