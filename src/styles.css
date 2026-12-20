@@ -491,3 +491,30 @@ button.chip:hover:not(:disabled) { border-color: var(--accent); color: var(--acc
 .table.simple .thead, .table.simple .tr.static { min-width: 860px; }
 .gate-err { overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
 .login-link { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 10px; border: 1px dashed var(--line-2); }
+
+/* ---------- pod monitor ---------- */
+.stat.bad .stat-icon { background: var(--bad-soft); color: var(--bad); }
+.count.alert { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.event.bad { border-left: 3px solid var(--bad); }
+.event.ok { border-left: 3px solid var(--ok); }
+.chip-x { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-3); padding: 0; margin-left: 2px; cursor: pointer; }
+.chip-x:hover { color: var(--bad); }
+.monitor .stat-grid { margin: 4px 0 14px; }
+.monitor-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .monitor-body { grid-template-columns: minmax(0, 1fr); } }
+.pod-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.pod-card { display: flex; flex-direction: column; gap: 9px; cursor: pointer; border-left: 3px solid var(--ok); }
+.pod-card:hover { border-color: var(--accent); }
+.pod-card.warn, .pod-card.info { border-left-color: var(--warn); }
+.pod-card.bad { border-left-color: var(--bad); }
+.pod-card.muted { border-left-color: var(--line-2); }
+.pod-name { font-family: var(--mono); font-size: 12.5px; font-weight: 600; }
+.pod-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pod-bar { display: flex; flex-direction: column; gap: 4px; }
+.pod-actions { margin-top: 2px; }
+.alert-feed { position: sticky; top: 0; max-height: calc(100vh - 160px); overflow: auto; }
+.alert-feed h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.add-watch { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; }
+.pick { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; min-width: 0; }
+.pick:hover { background: var(--hover); }

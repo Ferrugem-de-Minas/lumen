@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore } from "react";
-import type { ClusterStatus, ContextInfo, DiscoveredResource, ForwardInfo, ResourceRef, Settings, SsoStatus } from "../api/types";
+import type { ClusterStatus, ContextInfo, DiscoveredResource, ForwardInfo, KObject, ResourceRef, Settings, SsoStatus, Usage } from "../api/types";
+import type { PodAlert } from "../lib/monitor";
 
 export type DockTab =
   | { id: string; kind: "terminal"; title: string; ctx: string | null; mode: "pod" | "node" | "local"; target: { namespace?: string; pod?: string; container?: string; node?: string } }
@@ -20,6 +21,21 @@ export interface Toast {
   body?: string;
 }
 
+/** What the pod monitor sees in one namespace of one cluster. */
+export interface MonitorNs {
+  pods: KObject[];
+  usage: Record<string, Usage> | null;
+  metricsError: string | null;
+  loading: boolean;
+  error: string | null;
+}
+
+export interface MonitorAlert extends PodAlert {
+  id: number;
+  at: number;
+  ctx: string;
+}
+
 export interface State {
   ready: boolean;
   settings: Settings | null;
@@ -36,6 +52,10 @@ export interface State {
   dock: { open: boolean; height: number; tabs: DockTab[]; active: string | null };
   forwards: ForwardInfo[];
   toasts: Toast[];
+  /** cluster -> namespace -> pods being watched by the pod monitor. */
+  monitor: Record<string, Record<string, MonitorNs>>;
+  alerts: MonitorAlert[];
+  unseenAlerts: Record<string, number>;
   palette: boolean;
   modal: null | { kind: string; payload?: any };
 }
@@ -56,6 +76,9 @@ const initial: State = {
   dock: { open: false, height: 320, tabs: [], active: null },
   forwards: [],
   toasts: [],
+  monitor: {},
+  alerts: [],
+  unseenAlerts: {},
   palette: false,
   modal: null,
 };

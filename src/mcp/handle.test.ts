@@ -64,7 +64,7 @@ const go = (name: string, args: any = {}, call = testCall()) => run(handlers, na
 
 beforeEach(async () => {
   db.calls = [];
-  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null };
+  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {} };
   db.objects = {
     "Deployment/dev/web": { kind: "Deployment", metadata: { name: "web", namespace: "dev", uid: "u", resourceVersion: "1" }, spec: { replicas: 2, image: "web:1" } },
     "Secret/dev/db": { kind: "Secret", metadata: { name: "db", namespace: "dev", uid: "s", resourceVersion: "1" }, data: { password: btoa("hunter22"), user: btoa("ana") } },
@@ -196,4 +196,17 @@ it("esconde variáveis com nome de segredo e mostra só o que mudou", () => {
   const d = diff(a.join("\n"), b.join("\n"));
   expect(d.split("\n").filter((l) => /^[-+]/.test(l))).toEqual(["- l5", "+ x5", "- l20", "+ x20"]);
   expect(d).toContain("…");
+});
+
+it("monitor de pods: escolhe pelo terminal, mostra o painel e volta com desfazer", async () => {
+  db.objects["Pod/dev/web-1a-x"] = { kind: "Pod", metadata: { name: "web-1a-x", namespace: "dev", uid: "p", labels: { "pod-template-hash": "1a" }, ownerReferences: [{ kind: "ReplicaSet", name: "web-1a", uid: "rs" }] }, spec: { containers: [{ name: "c" }] }, status: { phase: "Running", containerStatuses: [{ name: "c", ready: true, restartCount: 4, state: { running: {} } }] } };
+  await expect(go("watch_pods", { add: [{ kind: "Deployment", namespace: "dev", name: "wbe" }] })).rejects.toThrow("not found");
+  expect(await go("view_pod_monitor")).toContain("empty");
+  await go("watch_pods", { add: [{ kind: "Deployment", namespace: "dev", name: "web" }] });
+  expect(db.settings.watchedPods).toEqual({ c1: ["Deployment/dev/web"] });
+  const board = await go("view_pod_monitor");
+  expect(board).toContain("dev/web-1a-x Running ready 1/1 restarts 4");
+  expect(board).toContain("No alerts");
+  await go("undo");
+  expect(db.settings.watchedPods).toEqual({});
 });

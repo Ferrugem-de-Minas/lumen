@@ -90,6 +90,8 @@ export interface Settings {
   logTailLines: number;
   kubectlPath: string | null;
   helmPath: string | null;
+  /** cluster -> pods and workloads in the pod monitor, as "Kind/namespace/name". */
+  watchedPods: Record<string, string[]>;
 }
 
 export interface ResourceRef {
