@@ -154,18 +154,43 @@ kubeconfig, waits for the token to expire and confirms the refresh, and finally 
 
 ## Architecture
 
+The backend follows the *ports and adapters* (hexagonal) style, like Kestrel. There is a single rule: **dependencies
+point inward**. The domain knows nothing about Tauri, the network, the disk or Kubernetes.
+
 ```
-src-tauri/src/
-  sso/          OIDC: discovery, PKCE, localhost callback, JWKS, refresh, logout
-  kubeconfig.rs context discovery, auth types, kubelogin parser
-  cluster.rs    kube-rs clients per context, SSO token, auth backoff
-  resources.rs  generic CRUD (DynamicObject), apply, scale, restart, drain, cronjob
-  watch.rs      batched watches for the interface
-  logs.rs       streaming logs
-  terminal.rs   pod exec, node shell, local terminal (PTY)
-  portforward.rs, metrics.rs, helm.rs, shell_env.rs, settings.rs
-src/            React + TypeScript (Vite), xterm.js, CodeMirror 6, lucide
+ features ──► services / state ──► api ──IPC──► commands (Tauri)
+                                                    │
+                                                    ▼
+                                application (ClusterService, SsoService, HelmService…)
+                                     │                          │ uses traits (ports)
+                                     ▼                          ▼
+                                  domain  ◄───────────  infrastructure
+                             (pure types and rules)    (kube-rs, OIDC, helm, files, PTY)
 ```
+
+### Backend: `src-tauri/src`
+
+| Folder | Role | Depends on |
+| --- | --- | --- |
+| `domain/` | Pure types and rules: contexts and kubelogin options, pause after login failures, when to renew an SSO session, quantities, resources, settings, `AppError`. All testable without I/O. | nothing |
+| `application/` | Use cases: `ClusterService` (one client per context, SSO token, login backoff), `ContextService` (kubeconfigs), `SsoService` (login, renewal, logout), `ProfileService` (SSO profiles and their contexts), `StreamService` (watches and logs), `TerminalService`, `ForwardService` and `HelmService`. `ports.rs` holds the traits that the infrastructure implements. | `domain` |
+| `infrastructure/` | Adapters: `kube/` (resources, workloads, metrics, watch, logs, exec, port-forward), `oidc/` (discovery, PKCE, localhost callback, JWKS), `kubeconfig.rs`, `persistence/` (settings and sessions), `helm_cli.rs`, `local_shell.rs`, `shell_env.rs`. | `domain`, `application::ports` |
+| `commands/` | Thin `#[tauri::command]` commands, with no business rules. `events.rs` implements the `EventSink` port with Tauri events. | `application` |
+| `state.rs` | Composition root: the only place that knows the concrete implementations and injects them into the services. | everything |
+
+A new operation on the cluster enters `ClusterApi` (in `ports.rs`), is implemented in `infrastructure/kube/` and gets a
+command.
+
+### Frontend: `src`
+
+| Folder | Role |
+| --- | --- |
+| `api/` | The layer that talks to the backend. Screens never call `invoke` directly: they go through it; `types.ts` mirrors the Rust types. |
+| `state/` | The store with the state of the window. |
+| `services/` | Interface use cases: connecting, SSO login, dock tabs, port-forwards, navigation, live lists. |
+| `features/` | One folder per subject: `clusters`, `resources`, `helm`, `forwards`, `logs`, `terminal`, `sso`, `settings` and `shell` (window frame, dock, dialogs). |
+| `components/`, `lib/` | Reusable pieces and pure functions. |
+| `mcp/` | The terminal tools. |
 
 Settings and sessions are stored in the system's configuration folder
 (`~/Library/Application Support/dev.lumen.k8s`, `%APPDATA%\dev.lumen.k8s`,

@@ -1,10 +1,10 @@
 import { api } from "../api";
-import { loadNamespaces } from "../actions";
-import { RESOURCES } from "../catalog";
+import { loadNamespaces } from "../services/clusters";
+import { RESOURCES } from "../features/resources/catalog";
 import { bytes, cores } from "../lib/format";
 import { tr } from "../lib/i18n";
-import { contextLabel, getState, setState } from "../store";
-import type { ContextInfo, KObject, ResourceRef } from "../types";
+import { contextLabel, getState, setState } from "../state/store";
+import type { ContextInfo, KObject, ResourceRef } from "../api/types";
 import { HIDDEN, restore, show, type Args, type Call, type Field, type Handler } from "./bridge";
 import { applyPreview, deletedTogether } from "./preview";
 import { clusterOf, diff, essence, eventLine, eventTime, hideSecret, hideYaml, isBad, kinds, line, place, refOf, replaceParts } from "./cluster";

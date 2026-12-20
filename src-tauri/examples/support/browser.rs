@@ -1,9 +1,37 @@
 //! "Navegador" de teste: preenche o formulário de login do Keycloak.
-use std::sync::Arc;
+use lumen_lib::application::ports::{BrowserOpener, EventSink};
+use lumen_lib::domain::sso::SsoStatus;
+use lumen_lib::domain::stream::{LogMsg, WatchMsg};
+use parking_lot::Mutex;
 
-pub fn headless_browser(ca: std::path::PathBuf, user: String, pass: String) -> Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync> {
-    Arc::new(move |url: &str| {
-        let (url, ca, user, pass) = (url.to_string(), ca.clone(), user.clone(), pass.clone());
+/// Guarda o que iria para a interface.
+#[derive(Default)]
+pub struct Recorder {
+    pub sso: Mutex<Vec<bool>>,
+    pub watch: Mutex<Vec<WatchMsg>>,
+}
+
+impl EventSink for Recorder {
+    fn watch(&self, msg: WatchMsg) {
+        self.watch.lock().push(msg);
+    }
+    fn logs(&self, _: LogMsg) {}
+    fn terminal_data(&self, _: &str, _: &[u8]) {}
+    fn terminal_exit(&self, _: &str, _: Option<String>) {}
+    fn sso(&self, status: SsoStatus) {
+        self.sso.lock().push(status.logged_in);
+    }
+}
+
+pub struct HeadlessBrowser {
+    pub ca: std::path::PathBuf,
+    pub user: String,
+    pub pass: String,
+}
+
+impl BrowserOpener for HeadlessBrowser {
+    fn open(&self, url: &str) -> Result<(), String> {
+        let (url, ca, user, pass) = (url.to_string(), self.ca.clone(), self.user.clone(), self.pass.clone());
         std::thread::spawn(move || {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async move {
@@ -28,6 +56,5 @@ pub fn headless_browser(ca: std::path::PathBuf, user: String, pass: String) -> A
             });
         });
         Ok(())
-    })
+    }
 }
-

@@ -1,4 +1,4 @@
-import type { KObject } from "../types";
+import type { KObject } from "../api/types";
 
 export type Tone = "ok" | "warn" | "bad" | "muted" | "info";
 

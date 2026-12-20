@@ -1,10 +1,11 @@
 import { api, logsChannel, termChannel, termExitChannel } from "../api";
-import { openLocalTerminal, openLogs, openNodeShell, openPodShell, startForward, stopForward } from "../actions";
-import { RESOURCES } from "../catalog";
-import { openTerminals } from "../components/Terminal";
+import { openLocalTerminal, openLogs, openNodeShell, openPodShell } from "../services/dock";
+import { startForward, stopForward } from "../services/forwards";
+import { RESOURCES } from "../features/resources/catalog";
+import { openTerminals } from "../features/terminal/Terminal";
 import { tr } from "../lib/i18n";
-import { closeDockTab, contextLabel, getState, setState } from "../store";
-import type { LogOptions } from "../types";
+import { closeDockTab, contextLabel, getState, setState } from "../state/store";
+import type { LogOptions } from "../api/types";
 import { absolute, find, hideText, type Args, type Call, type Handler } from "./bridge";
 import { clusterOf } from "./cluster";
 

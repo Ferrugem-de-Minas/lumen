@@ -17,6 +17,12 @@ If `README.md` is still in Portuguese, don't mix languages in it. Move the text 
 
 Don't rewrite old commits or translate existing code comments just to change their language.
 
+## Architecture
+
+- Follow the layers described in the README: dependencies point inward, from `commands/` and `infrastructure/` to `application/` and `domain/`. `domain/` and `application/` never use Tauri, kube-rs, reqwest or the disk directly; they go through the traits in `application/ports.rs`. `src-tauri/tests/architecture.rs` checks it.
+- Commands only convert types. Concrete implementations are chosen only in `state.rs`.
+- In the interface, screens call the backend only through `src/api/`, and each screen lives in its folder in `src/features/`.
+
 ## Terminal tools (MCP)
 
 - Everything the app does can be asked from the terminal, through the tools in `src/mcp/`. A new action, field or setting in the app needs its tool too, described in `tools.json`; a test checks that both match.

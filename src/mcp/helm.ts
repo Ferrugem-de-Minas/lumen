@@ -1,6 +1,6 @@
 import { api } from "../api";
 import { tr } from "../lib/i18n";
-import { contextLabel } from "../store";
+import { contextLabel } from "../state/store";
 import { HIDDEN, type Args, type Handler } from "./bridge";
 import { clusterOf, diff, hideYaml, replaceParts } from "./cluster";
 import { rollbackPreview } from "./preview";

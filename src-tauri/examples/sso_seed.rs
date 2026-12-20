@@ -1,7 +1,7 @@
 //! Faz login SSO sem interface e grava a sessão num diretório de configuração
 //! (usado para preparar a demonstração e as capturas de tela).
-use lumen_lib::settings::{SettingsStore, SsoProfile};
-use lumen_lib::sso::SsoManager;
+use lumen_lib::domain::settings::SsoProfile;
+use lumen_lib::state::AppState;
 use std::sync::Arc;
 
 #[path = "support/browser.rs"]
@@ -12,7 +12,8 @@ async fn main() {
     let cfg = std::path::PathBuf::from(std::env::var("CFG").expect("CFG"));
     let ca = std::env::var("CA").expect("CA");
     let ctx_id = std::env::var("CTX_ID").ok();
-    let settings = Arc::new(SettingsStore::load(cfg.clone()));
+    let browser = e2e_browser::HeadlessBrowser { ca: ca.clone().into(), user: "albert".into(), pass: "Senha!123".into() };
+    let app = AppState::build(&cfg, &cfg.join("cache"), Arc::new(browser), Arc::new(e2e_browser::Recorder::default()));
     let profile = SsoProfile {
         id: "keycloak-lumen".into(),
         name: "Keycloak corporativo".into(),
@@ -23,7 +24,7 @@ async fn main() {
         ..Default::default()
     };
     let p = profile.clone();
-    settings
+    app.settings
         .update(|s| {
             s.sso_profiles.retain(|x| x.id != p.id);
             s.sso_profiles.push(p.clone());
@@ -32,7 +33,6 @@ async fn main() {
             }
         })
         .unwrap();
-    let sso = SsoManager::new(cfg.join("sso"), settings, e2e_browser::headless_browser(ca.into(), "albert".into(), "Senha!123".into()), Arc::new(|_| {}));
-    let s = sso.login(&profile.id).await.unwrap();
+    let s = app.sso.login(&profile.id).await.unwrap();
     println!("logado: {:?}", s.user.map(|u| u.preferred_username));
 }

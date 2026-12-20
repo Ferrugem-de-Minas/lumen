@@ -55,7 +55,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 const { api } = await import("../api");
-const { setState } = await import("../store");
+const { setState } = await import("../state/store");
 const { handlers } = await import("./handle");
 const { diff, hideYaml } = await import("./cluster");
 const { applyPreview } = await import("./preview");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { podStatus, podRestarts, workloadReady, nodeStatus } from "../status";
 import { age, bytes, cores, cpuCores, memBytes } from "../format";
-import type { KObject } from "../../types";
+import type { KObject } from "../../api/types";
 
 const pod = (status: any, extra: any = {}): KObject => ({ metadata: { name: "p", uid: "1", ...extra }, spec: { containers: [{ name: "c" }] }, status });
 

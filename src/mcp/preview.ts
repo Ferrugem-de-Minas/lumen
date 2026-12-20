@@ -1,7 +1,7 @@
 import { api } from "../api";
-import { RESOURCES } from "../catalog";
+import { RESOURCES } from "../features/resources/catalog";
 import { tr } from "../lib/i18n";
-import type { ApplyResult, KObject, ResourceRef } from "../types";
+import type { ApplyResult, KObject, ResourceRef } from "../api/types";
 import { HIDDEN, message } from "./bridge";
 import { diff } from "./cluster";
 

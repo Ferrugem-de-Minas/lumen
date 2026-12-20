@@ -1,9 +1,9 @@
 /** Clusters, tipos de recurso e textos que as ferramentas do MCP compartilham. */
 import { api } from "../api";
-import { RESOURCES } from "../catalog";
+import { RESOURCES } from "../features/resources/catalog";
 import { nodeRoles, nodeStatus, podReady, podRestarts, podStatus, workloadReady } from "../lib/status";
-import { contextLabel, getState, setState } from "../store";
-import type { ContextInfo, KObject, ResourceRef } from "../types";
+import { contextLabel, getState, setState } from "../state/store";
+import type { ContextInfo, KObject, ResourceRef } from "../api/types";
 import { find, HIDDEN, hideText } from "./bridge";
 
 export const clusterInfo = (wanted: string): ContextInfo => find(getState().contexts, wanted, (c) => [c.id, contextLabel(c), c.name], "cluster");

@@ -1,10 +1,12 @@
 import { api } from "../api";
-import { disconnectCluster, navigate, openCluster, refreshContexts, saveSettings, showDetail, ssoLogin } from "../actions";
-import { NAV, RESOURCES } from "../catalog";
+import { disconnectCluster, openCluster, refreshContexts, saveSettings } from "../services/clusters";
+import { navigate, showDetail } from "../services/navigation";
+import { ssoLogin } from "../services/sso";
+import { NAV, RESOURCES } from "../features/resources/catalog";
 import { tr } from "../lib/i18n";
-import { contextLabel, getState, setState } from "../store";
-import type { ContextInfo, Settings, SsoProfile } from "../types";
-import { EMPTY_PROFILE } from "../views/SettingsView";
+import { contextLabel, getState, setState } from "../state/store";
+import type { ContextInfo, Settings, SsoProfile } from "../api/types";
+import { EMPTY_PROFILE } from "../features/sso/ProfileEditor";
 import { absolute, find, restore, show, type Handler } from "./bridge";
 import { clusterInfo, clusterOf, place, refOf } from "./cluster";
 
