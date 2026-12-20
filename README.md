@@ -6,9 +6,9 @@ A "Lens" rewritten in **Tauri 2 + Rust + React**, with a new interface and **SSO
 (Keycloak / OIDC)** built in. Small binary, no Electron, and cluster access written
 in Rust with [kube-rs](https://kube.rs).
 
-The interface follows the system language: Portuguese or English. The screenshots are in Portuguese.
+The interface follows the system language: Portuguese or English.
 
-![Overview](docs/screenshots/visao-geral.png)
+![Overview](docs/screenshots/en/overview.png)
 
 ## Features
 
