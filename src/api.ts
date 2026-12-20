@@ -101,7 +101,8 @@ export const api = {
 };
 
 export type WatchMsg =
-  | { type: "reset"; id: string; items: KObject[] }
+  | { type: "resetChunk"; id: string; first: boolean; items: KObject[] }
+  | { type: "resetDone"; id: string }
   | { type: "batch"; id: string; upserts: KObject[]; deletes: KObject[] }
   | { type: "error"; id: string; message: string; code: string };
 

@@ -5,6 +5,7 @@ pub mod error;
 pub mod helm;
 pub mod kubeconfig;
 pub mod logs;
+pub mod mem;
 pub mod metrics;
 pub mod portforward;
 pub mod resources;
@@ -550,6 +551,7 @@ fn app_info(st: S) -> AppInfo {
 }
 
 pub fn run() {
+    mem::configure();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,kube=warn".into()))
         .init();

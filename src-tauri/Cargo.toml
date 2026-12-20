@@ -47,6 +47,10 @@ portable-pty = "0.9"
 sha1_smol = "1"
 tauri-plugin-updater = "2"
 
+# Ajustes do malloc da glibc (src/mem.rs).
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tempfile = "3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "cookies"] }

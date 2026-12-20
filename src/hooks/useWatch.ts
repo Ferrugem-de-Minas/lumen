@@ -30,6 +30,9 @@ export function useWatch(ctx: string | null, ref: ResourceRef | null, namespaces
     const single = ref.namespaced && namespaces.length === 1 ? namespaces[0] : null;
     const allowed = ref.namespaced && namespaces.length > 1 ? new Set(namespaces) : null;
     const keep = (o: KObject) => !allowed || allowed.has(o.metadata.namespace ?? "");
+    // A lista inicial chega em pedaços e só substitui a atual quando termina,
+    // para a tabela não piscar quando o watch precisa listar de novo.
+    let staging = new Map<string, KObject>();
     let frame = 0;
     const flush = () => {
       if (frame) return;
@@ -47,8 +50,12 @@ export function useWatch(ctx: string | null, ref: ResourceRef | null, namespaces
         }
         watchId = id;
         off = watchChannel.on(id, (m) => {
-          if (m.type === "reset") {
-            map.current = new Map(m.items.filter(keep).map((o) => [o.metadata.uid, o]));
+          if (m.type === "resetChunk") {
+            if (m.first) staging = new Map();
+            for (const o of m.items) if (keep(o)) staging.set(o.metadata.uid, o);
+          } else if (m.type === "resetDone") {
+            map.current = staging;
+            staging = new Map();
             flush();
           } else if (m.type === "batch") {
             for (const o of m.upserts) if (keep(o)) map.current.set(o.metadata.uid, o);

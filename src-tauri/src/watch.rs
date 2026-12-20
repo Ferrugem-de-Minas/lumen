@@ -15,11 +15,14 @@ use tauri::{AppHandle, Emitter};
 type AbortHandle = tauri::async_runtime::JoinHandle<()>;
 
 pub const EVENT: &str = "lumen://watch";
+const CHUNK: usize = 250;
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum WatchMsg {
-    Reset { id: String, items: Vec<Value> },
+    /// Pedaço da lista inicial. O frontend só troca a lista ao receber `ResetDone`.
+    ResetChunk { id: String, first: bool, items: Vec<Value> },
+    ResetDone { id: String },
     Batch { id: String, upserts: Vec<Value>, deletes: Vec<Value> },
     Error { id: String, message: String, code: String },
 }
@@ -37,6 +40,7 @@ impl WatchManager {
             let api = resources::api(client, &r, ns.as_deref());
             let mut stream = watcher::watcher(api, watcher::Config::default()).default_backoff().boxed();
             let mut init: Vec<Value> = vec![];
+            let mut first = true;
             let mut upserts: Vec<Value> = vec![];
             let mut deletes: Vec<Value> = vec![];
             let mut tick = tokio::time::interval(Duration::from_millis(250));
@@ -46,16 +50,28 @@ impl WatchManager {
                     ev = stream.next() => {
                         match ev {
                             None => break,
-                            Some(Ok(Event::Init)) => init.clear(),
-                            Some(Ok(Event::InitApply(o))) => init.push(resources::to_value(&o, &r)),
+                            Some(Ok(Event::Init)) => {
+                                init.clear();
+                                first = true;
+                            }
+                            Some(Ok(Event::InitApply(o))) => {
+                                init.push(resources::to_row(o, &r));
+                                if init.len() >= CHUNK {
+                                    let items = std::mem::take(&mut init);
+                                    let _ = app.emit(EVENT, WatchMsg::ResetChunk { id: wid.clone(), first, items });
+                                    first = false;
+                                }
+                            }
                             Some(Ok(Event::InitDone)) => {
                                 upserts.clear();
                                 deletes.clear();
                                 let items = std::mem::take(&mut init);
-                                let _ = app.emit(EVENT, WatchMsg::Reset { id: wid.clone(), items });
+                                let _ = app.emit(EVENT, WatchMsg::ResetChunk { id: wid.clone(), first, items });
+                                let _ = app.emit(EVENT, WatchMsg::ResetDone { id: wid.clone() });
+                                crate::mem::trim_soon();
                             }
-                            Some(Ok(Event::Apply(o))) => upserts.push(resources::to_value(&o, &r)),
-                            Some(Ok(Event::Delete(o))) => deletes.push(resources::to_value(&o, &r)),
+                            Some(Ok(Event::Apply(o))) => upserts.push(resources::to_row(o, &r)),
+                            Some(Ok(Event::Delete(o))) => deletes.push(resources::to_row(o, &r)),
                             Some(Err(e)) => {
                                 let msg = e.to_string();
                                 let code = if msg.contains("401") || msg.to_lowercase().contains("unauthorized") { "unauthorized" }

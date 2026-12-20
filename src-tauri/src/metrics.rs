@@ -3,11 +3,11 @@
 //! `unitsToBytes` do Lens (MIT).
 
 use crate::error::AppResult;
-use k8s_openapi::api::core::v1::{Node, Pod};
+use k8s_openapi::api::core::v1::Node;
 use kube::api::{Api, DynamicObject, ListParams};
-use kube::core::{ApiResource, GroupVersionKind};
+use kube::core::{ApiResource, GroupVersionKind, Request};
 use kube::Client;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// "250m" -> 0.25, "2" -> 2.0, "1500000n" -> 0.0015 (núcleos)
@@ -110,6 +110,83 @@ pub struct Overview {
     pub metrics_error: Option<String>,
 }
 
+/// Só o que o resumo usa: o resto do pod é descartado já na leitura do JSON.
+#[derive(Deserialize)]
+struct PodPage {
+    #[serde(default)]
+    metadata: PageMeta,
+    items: Vec<PodLite>,
+}
+
+#[derive(Deserialize, Default)]
+struct PageMeta {
+    #[serde(rename = "continue")]
+    continue_: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PodLite {
+    #[serde(default)]
+    spec: PodSpecLite,
+    #[serde(default)]
+    status: PodStatusLite,
+}
+
+#[derive(Deserialize, Default)]
+struct PodSpecLite {
+    #[serde(default)]
+    containers: Vec<ContainerLite>,
+}
+
+#[derive(Deserialize, Default)]
+struct PodStatusLite {
+    phase: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ContainerLite {
+    #[serde(default)]
+    resources: ResourcesLite,
+}
+
+#[derive(Deserialize, Default)]
+struct ResourcesLite {
+    requests: Option<QuantityLite>,
+    limits: Option<QuantityLite>,
+}
+
+#[derive(Deserialize)]
+struct QuantityLite {
+    cpu: Option<String>,
+    memory: Option<String>,
+}
+
+impl Usage {
+    fn add(&mut self, q: &QuantityLite) {
+        self.cpu += q.cpu.as_deref().map(cpu_cores).unwrap_or(0.0);
+        self.memory += q.memory.as_deref().map(bytes).unwrap_or(0.0);
+    }
+}
+
+impl Overview {
+    fn add_pod(&mut self, p: &PodLite) {
+        self.pods += 1;
+        let phase = p.status.phase.as_deref().unwrap_or("Unknown");
+        *self.pod_phases.entry(phase.to_string()).or_default() += 1;
+        if phase != "Running" && phase != "Pending" {
+            return;
+        }
+        for c in &p.spec.containers {
+            if let Some(q) = &c.resources.requests {
+                self.requests.add(q);
+            }
+            if let Some(q) = &c.resources.limits {
+                self.limits.add(q);
+            }
+        }
+    }
+}
+
 pub async fn overview(client: Client) -> AppResult<Overview> {
     let nodes = Api::<Node>::all(client.clone()).list(&ListParams::default()).await?;
     let mut ov = Overview { nodes: nodes.items.len(), ..Default::default() };
@@ -129,28 +206,18 @@ pub async fn overview(client: Client) -> AppResult<Overview> {
             }
         }
     }
-    let pods = Api::<Pod>::all(client.clone()).list(&ListParams::default()).await?;
-    ov.pods = pods.items.len();
-    for p in &pods.items {
-        let phase = p.status.as_ref().and_then(|s| s.phase.clone()).unwrap_or_else(|| "Unknown".into());
-        let running = phase == "Running" || phase == "Pending";
-        *ov.pod_phases.entry(phase).or_default() += 1;
-        if !running {
-            continue;
-        }
-        for c in p.spec.as_ref().map(|s| s.containers.clone()).unwrap_or_default() {
-            if let Some(r) = c.resources {
-                if let Some(req) = r.requests {
-                    ov.requests.cpu += req.get("cpu").map(|q| cpu_cores(&q.0)).unwrap_or(0.0);
-                    ov.requests.memory += req.get("memory").map(|q| bytes(&q.0)).unwrap_or(0.0);
-                }
-                if let Some(lim) = r.limits {
-                    ov.limits.cpu += lim.get("cpu").map(|q| cpu_cores(&q.0)).unwrap_or(0.0);
-                    ov.limits.memory += lim.get("memory").map(|q| bytes(&q.0)).unwrap_or(0.0);
-                }
-            }
+    drop(nodes);
+    let mut lp = ListParams::default().limit(500);
+    loop {
+        let req = Request::new("/api/v1/pods").list(&lp).map_err(kube::Error::BuildRequest)?;
+        let page: PodPage = client.request(req).await?;
+        page.items.iter().for_each(|p| ov.add_pod(p));
+        match page.metadata.continue_.filter(|t| !t.is_empty()) {
+            Some(t) => lp = lp.continue_token(&t),
+            None => break,
         }
     }
+    crate::mem::trim_soon();
     match node_usage(client).await {
         Ok(m) => {
             ov.metrics_available = true;
@@ -176,5 +243,48 @@ mod tests {
         assert_eq!(bytes("1G"), 1e9);
         assert_eq!(bytes("1e3"), 1000.0);
         assert_eq!(bytes("110"), 110.0);
+    }
+
+    /// API falsa: duas páginas de pods e sem metrics-server.
+    #[tokio::test]
+    async fn overview_soma_todas_as_paginas() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move {
+            loop {
+                let (mut s, _) = l.accept().await.unwrap();
+                let mut req = Vec::new();
+                let mut b = [0u8; 4096];
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let n = s.read(&mut b).await.unwrap();
+                    if n == 0 {
+                        break;
+                    }
+                    req.extend_from_slice(&b[..n]);
+                }
+                let req = String::from_utf8_lossy(&req).to_string();
+                let path = req.split(' ').nth(1).unwrap_or("").to_string();
+                let (code, body) = if path.starts_with("/api/v1/nodes") {
+                    (200, r#"{"apiVersion":"v1","kind":"NodeList","metadata":{},"items":[]}"#)
+                } else if path.starts_with("/api/v1/pods") && path.contains("continue=p2") {
+                    (200, r#"{"metadata":{},"items":[{"metadata":{},"spec":{"containers":[{"name":"b","resources":{"requests":{"cpu":"1"}}}]},"status":{"phase":"Succeeded"}},{"metadata":{},"spec":{"containers":[{"name":"c"}]},"status":{"phase":"Pending"}}]}"#)
+                } else if path.starts_with("/api/v1/pods") && path.contains("limit=500") {
+                    (200, r#"{"metadata":{"continue":"p2"},"items":[{"metadata":{},"spec":{"containers":[{"name":"a","resources":{"requests":{"cpu":"250m","memory":"1Mi"},"limits":{"cpu":"1"}}}]},"status":{"phase":"Running"}}]}"#)
+                } else {
+                    (404, r#"{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"sem métricas","reason":"NotFound","code":404}"#)
+                };
+                let out = format!("HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(out.as_bytes()).await;
+            }
+        });
+        let client = Client::try_from(kube::Config::new(url.parse().unwrap())).unwrap();
+        let ov = overview(client).await.unwrap();
+        assert_eq!(ov.pods, 3);
+        assert_eq!(ov.pod_phases.get("Succeeded"), Some(&1));
+        assert_eq!((ov.requests.cpu, ov.requests.memory, ov.limits.cpu), (0.25, 1048576.0, 1.0));
+        assert!(!ov.metrics_available);
     }
 }
