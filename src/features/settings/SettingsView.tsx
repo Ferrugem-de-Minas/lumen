@@ -40,6 +40,7 @@ function GeneralSettings() {
           <option value="light">{tr("Claro", "Light")}</option>
         </select>
       </Field>
+      <label className="check"><input type="checkbox" checked={s.closeToTray} onChange={(e) => saveSettings((x) => { x.closeToTray = e.target.checked; })} />{tr(" Ao fechar a janela, manter o Lumen aberto na bandeja do sistema", " When the window is closed, keep Lumen open in the system tray")}</label>
       <Field label={tr("Tamanho da fonte do terminal", "Terminal font size")}><input className="input" type="number" min={9} max={24} defaultValue={s.terminalFontSize} onBlur={(e) => saveSettings((x) => { x.terminalFontSize = parseInt(e.target.value) || 13; })} /></Field>
       <Field label={tr("Linhas iniciais de log", "Initial log lines")}><input className="input" type="number" min={10} defaultValue={s.logTailLines} onBlur={(e) => saveSettings((x) => { x.logTailLines = parseInt(e.target.value) || 500; })} /></Field>
       <Field label={tr("Imagem do shell de nó", "Node shell image")} hint={tr("Precisa ter nsenter (alpine e busybox têm)", "Must have nsenter (alpine and busybox do)")}><input className="input mono" defaultValue={s.nodeShellImage} onBlur={(e) => saveSettings((x) => { x.nodeShellImage = e.target.value || "docker.io/library/alpine:3.20"; })} /></Field>

@@ -43,6 +43,9 @@ A interface segue o idioma do sistema: português ou inglês.
   momento, clique num pod na legenda para escondê-lo).
   Com o app aberto, em qualquer tela, o Lumen avisa quando um pod monitorado quebra (CrashLoopBackOff, OOMKilled,
   ImagePullBackOff...), reinicia, deixa de ficar pronto, chega perto do limite de memória ou recebe um evento de aviso.
+- **Bandeja do sistema**: fechar a janela deixa o Lumen rodando na bandeja, como o Slack ou uma VPN, e os
+  port-forwards e avisos dos pods continuam. Clique no ícone (ou em **Abrir o Lumen** no menu dele) para trazer a
+  janela de volta, e em **Sair** para fechar de vez. Desligue em **Configurações → Geral**.
 - **Paleta de comandos** (Ctrl/⌘+K), tema escuro e claro.
 
 ## Login SSO com Keycloak

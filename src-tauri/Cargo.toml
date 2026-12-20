@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sys-locale = "0.3"
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
@@ -46,6 +46,7 @@ jsonwebtoken = "9"
 portable-pty = "0.9"
 sha1_smol = "1"
 tauri-plugin-updater = "2"
+tauri-plugin-single-instance = "2"
 
 # Ajustes do malloc da glibc (src/infrastructure/mem.rs).
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]

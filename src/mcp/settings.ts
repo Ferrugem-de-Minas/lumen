@@ -232,6 +232,7 @@ export const settingsTools: Record<string, Handler> = {
       log_lines: s.logTailLines,
       node_shell_image: s.nodeShellImage,
       helm_path: s.helmPath,
+      close_to_tray: s.closeToTray,
       login_on_open: s.ssoProfiles.find((p) => p.id === s.requireSsoProfile)?.name,
       added_kubeconfigs: s.kubeconfigPaths,
       kubeconfig_files_in_use: info.kubeconfigFiles,
@@ -253,6 +254,7 @@ export const settingsTools: Record<string, Handler> = {
       if (a.node_shell_image) s.nodeShellImage = a.node_shell_image;
       if (a.helm_path !== undefined) s.helmPath = a.helm_path || null;
       if (login !== undefined) s.requireSsoProfile = login;
+      if (a.close_to_tray !== undefined) s.closeToTray = a.close_to_tray;
     });
     return settingsTools.view_settings({}, call);
   },

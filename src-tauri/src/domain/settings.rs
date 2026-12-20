@@ -64,6 +64,8 @@ pub struct Settings {
     pub helm_path: Option<String>,
     /// contexto (id) -> pods e workloads no monitor de pods, como "Kind/namespace/nome".
     pub watched_pods: BTreeMap<String, Vec<String>>,
+    /// Fechar a janela deixa o Lumen rodando no ícone da bandeja, como o Slack.
+    pub close_to_tray: bool,
 }
 
 impl Default for Settings {
@@ -83,6 +85,20 @@ impl Default for Settings {
             kubectl_path: None,
             helm_path: None,
             watched_pods: BTreeMap::new(),
+            close_to_tray: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_to_tray_is_on_for_old_settings_files() {
+        let old: Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert!(old.close_to_tray);
+        let off: Settings = serde_json::from_str(r#"{"closeToTray":false}"#).unwrap();
+        assert!(!off.close_to_tray);
     }
 }

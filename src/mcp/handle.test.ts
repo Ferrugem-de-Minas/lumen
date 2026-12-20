@@ -64,7 +64,7 @@ const go = (name: string, args: any = {}, call = testCall()) => run(handlers, na
 
 beforeEach(async () => {
   db.calls = [];
-  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {} };
+  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true };
   db.objects = {
     "Deployment/dev/web": { kind: "Deployment", metadata: { name: "web", namespace: "dev", uid: "u", resourceVersion: "1" }, spec: { replicas: 2, image: "web:1" } },
     "Secret/dev/db": { kind: "Secret", metadata: { name: "db", namespace: "dev", uid: "s", resourceVersion: "1" }, data: { password: btoa("hunter22"), user: btoa("ana") } },
@@ -187,6 +187,14 @@ it("preferências e cluster voltam com desfazer", async () => {
   expect(db.settings).toMatchObject({ theme: "light", contextAlias: { c1: "Produção" }, pinnedContexts: ["c1"] });
   await go("undo");
   expect(db.settings).toMatchObject({ theme: "dark", contextAlias: {}, pinnedContexts: [] });
+});
+
+it("liga e desliga o fechar para a bandeja, e desfaz", async () => {
+  expect(await go("view_settings")).toContain(`"close_to_tray": true`);
+  expect(await go("edit_settings", { close_to_tray: false })).toContain(`"close_to_tray": false`);
+  expect(db.settings.closeToTray).toBe(false);
+  await go("undo");
+  expect(db.settings.closeToTray).toBe(true);
 });
 
 it("esconde variáveis com nome de segredo e mostra só o que mudou", () => {
