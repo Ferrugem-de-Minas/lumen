@@ -67,6 +67,20 @@ async function change(label: string, call: Parameters<Handler>[1], mut: (s: Sett
   call.done(label, restore(api.settingsGet, settings(), () => saveSettings((s) => void Object.assign(s, before))));
 }
 
+/** Checks the lists and column keys given to hidden_columns, and says which ones exist. */
+function checkColumns(given: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [list, keys] of Object.entries(given ?? {})) {
+    const def = RESOURCES[list];
+    if (!def) throw new Error(`unknown list "${list}"; use one of: ${Object.keys(RESOURCES).join(", ")}`);
+    const valid = def.columns.map((c) => c.key);
+    const wrong = keys.filter((k) => !valid.includes(k));
+    if (wrong.length) throw new Error(`unknown column ${wrong.map((k) => `"${k}"`).join(", ")} in ${list}; its columns are: ${valid.join(", ")} (name is always shown)`);
+    out[list] = valid.filter((k) => keys.includes(k));
+  }
+  return out;
+}
+
 export const settingsTools: Record<string, Handler> = {
   list_clusters: async (a) => {
     await refreshContexts();
@@ -233,6 +247,7 @@ export const settingsTools: Record<string, Handler> = {
       node_shell_image: s.nodeShellImage,
       helm_path: s.helmPath,
       close_to_tray: s.closeToTray,
+      hidden_columns: Object.keys(s.hiddenColumns ?? {}).length ? s.hiddenColumns : undefined,
       login_on_open: s.ssoProfiles.find((p) => p.id === s.requireSsoProfile)?.name,
       added_kubeconfigs: s.kubeconfigPaths,
       kubeconfig_files_in_use: info.kubeconfigFiles,
@@ -247,6 +262,7 @@ export const settingsTools: Record<string, Handler> = {
   edit_settings: async (a, call) => {
     const login = a.login_on_open === undefined ? undefined : profileId(a.login_on_open);
     if (a.helm_path) absolute(a.helm_path);
+    const columns = a.hidden_columns === undefined ? undefined : checkColumns(a.hidden_columns);
     await change(tr("Preferências alteradas", "Preferences changed"), call, (s) => {
       if (a.theme) s.theme = a.theme;
       if (a.terminal_font_size) s.terminalFontSize = a.terminal_font_size;
@@ -255,6 +271,7 @@ export const settingsTools: Record<string, Handler> = {
       if (a.helm_path !== undefined) s.helmPath = a.helm_path || null;
       if (login !== undefined) s.requireSsoProfile = login;
       if (a.close_to_tray !== undefined) s.closeToTray = a.close_to_tray;
+      if (columns) s.hiddenColumns = { ...(s.hiddenColumns ?? {}), ...columns };
     });
     return settingsTools.view_settings({}, call);
   },

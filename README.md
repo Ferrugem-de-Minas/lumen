@@ -26,7 +26,7 @@ The interface follows the system language: Portuguese or English.
   authentication failures, so a kubelogin doesn't keep opening tabs (Freelens logic).
 - **Resources**: Workloads, Configuration, Network, Storage, RBAC and **CRDs** (found
   through discovery), in tables with **real-time watch**, search by field, label, status and regex,
-  quick status filters, sorting, bulk selection (Shift and Ctrl+click)
+  quick status filters, a column menu to show or hide columns, sorting, bulk selection (Shift and Ctrl+click)
   and an actions menu. Namespace selector (one or many).
 - **Details** in a side panel: an overview for each type (pod, workload, node, service, configmap,
   secret with reveal/copy, cronjob, ingress), YAML and events.

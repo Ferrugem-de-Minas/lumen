@@ -1822,6 +1822,14 @@
         "close_to_tray": {
           "type": "boolean",
           "description": "Closing the window keeps Lumen running in the system tray, until Quit in the tray menu."
+        },
+        "hidden_columns": {
+          "type": "object",
+          "description": "Columns hidden in the lists, like the column menu of the table: list (pods, deployments, nodes...) -> keys of the hidden columns, such as {\"pods\": [\"qos\", \"node\"]}. An empty array shows every column of that list; lists not given stay as they are. A wrong key returns the valid ones.",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
         }
       },
       "additionalProperties": false

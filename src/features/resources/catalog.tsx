@@ -17,6 +17,8 @@ export interface Column {
   align?: "right";
   render: (o: KObject, ctx: RowCtx) => ReactNode;
   sort?: (o: KObject, ctx: RowCtx) => string | number;
+  /** Starts hidden; it can be shown in the column menu. */
+  hidden?: boolean;
 }
 
 export interface ResourceDef {
@@ -134,7 +136,9 @@ export const RESOURCES: Record<string, ResourceDef> = {
         render: (o, c) => <span className="mono">{bytes(c.podMetrics?.[`${o.metadata.namespace}/${o.metadata.name}`]?.memory, 0)}</span>,
         sort: (o, c) => c.podMetrics?.[`${o.metadata.namespace}/${o.metadata.name}`]?.memory ?? 0,
       },
+      { ...ownerCol(), title: tr("Controlado por", "Controlled by"), width: "180px" },
       text("node", tr("Nó", "Node"), (o) => o.spec?.nodeName, "160px"),
+      { ...text("qos", "QoS", (o) => o.status?.qosClass, "100px"), hidden: true },
       ageCol,
     ],
   },
