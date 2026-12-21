@@ -2,7 +2,7 @@ import { tr } from "../../lib/i18n";
 import type { ReactNode } from "react";
 import type { KObject, ResourceRef, Usage } from "../../api/types";
 import { age, bytes, cores, cpuCores, memBytes } from "../../lib/format";
-import { nodeRoles, nodeStatus, podReady, podRestarts, podStatus, workloadReady } from "../../lib/status";
+import { type Tone, nodeRoles, nodeStatus, podReady, podRestarts, podStatus, workloadReady } from "../../lib/status";
 import { Badge } from "../../components/ui";
 
 export interface RowCtx {
@@ -24,7 +24,8 @@ export interface ResourceDef {
   title: string;
   ref: ResourceRef;
   columns: Column[];
-  /** colunas mostradas antes do nome, ex.: status */
+  /** Status shown as quick filters above the list. */
+  facet?: (o: KObject) => { text: string; tone: Tone };
 }
 
 const core = (kind: string, plural: string, namespaced = true): ResourceRef => ({ group: "", version: "v1", kind, plural, namespaced });
@@ -64,6 +65,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     id: "nodes",
     title: tr("Nós", "Nodes"),
     ref: core("Node", "nodes", false),
+    facet: nodeStatus,
     columns: [
       { key: "status", title: "Status", width: "140px", render: (o) => <Badge tone={nodeStatus(o).tone}>{nodeStatus(o).text}</Badge>, sort: (o) => nodeStatus(o).text },
       text("roles", tr("Papéis", "Roles"), nodeRoles, "120px"),
@@ -96,6 +98,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     id: "events",
     title: tr("Eventos", "Events"),
     ref: core("Event", "events"),
+    facet: (o) => ({ text: o.type ?? "Normal", tone: o.type === "Warning" ? "warn" : "muted" }),
     columns: [
       { key: "type", title: tr("Tipo", "Type"), width: "90px", render: (o) => <Badge tone={o.type === "Warning" ? "warn" : "muted"}>{o.type}</Badge>, sort: (o) => o.type },
       nsCol,
@@ -114,6 +117,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     id: "pods",
     title: "Pods",
     ref: core("Pod", "pods"),
+    facet: podStatus,
     columns: [
       nsCol,
       { key: "status", title: "Status", width: "150px", render: (o) => { const s = podStatus(o); return <Badge tone={s.tone}>{s.text}</Badge>; }, sort: (o) => podStatus(o).text },

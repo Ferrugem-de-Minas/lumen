@@ -3,6 +3,7 @@ import { loadNamespaces } from "../services/clusters";
 import { RESOURCES } from "../features/resources/catalog";
 import { bytes, cores } from "../lib/format";
 import { tr } from "../lib/i18n";
+import { searchObjects } from "../lib/search";
 import { contextLabel, getState, setState } from "../state/store";
 import type { ContextInfo, KObject, ResourceRef } from "../api/types";
 import { HIDDEN, restore, show, type Args, type Call, type Field, type Handler } from "./bridge";
@@ -94,7 +95,7 @@ export const resourceTools: Record<string, Handler> = {
     const c = clusterOf(a.cluster);
     const ref = await refOf(c.id, a.kind);
     let list = (await api.list(c.id, ref, ref.namespaced ? a.namespace : null, a.selector)).map((o) => ({ ...o, kind: ref.kind }));
-    if (a.search) list = list.filter((o) => o.metadata.name.toLowerCase().includes(a.search.toLowerCase()));
+    if (a.search) list = searchObjects(list, a.search, ref.kind);
     if (a.only_problems) list = list.filter(isBad);
     if (ref.kind === "Event") list.sort((x, y) => eventTime(y).localeCompare(eventTime(x)));
     const limit = a.limit ?? 200;
