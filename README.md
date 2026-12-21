@@ -6,6 +6,10 @@ A "Lens" rewritten in **Tauri 2 + Rust + React**, with a new interface and **SSO
 (Keycloak / OIDC)** built in. Small binary, no Electron, and cluster access written
 in Rust with [kube-rs](https://kube.rs).
 
+> **Light on memory: Lumen uses about 110 MB of RAM.**
+> No Electron and no bundled Chromium: the window uses the WebKit that Linux already has, and the rest runs in Rust.
+> Measured on Ubuntu 24.04 after about 5 hours open, adding up every process of the app (PSS).
+
 The interface follows the system language: Portuguese or English.
 
 ![Overview](docs/screenshots/en/overview.png)
