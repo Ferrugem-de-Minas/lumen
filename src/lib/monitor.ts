@@ -48,6 +48,25 @@ export function watchedPods(pods: KObject[], entries: WatchEntry[]): KObject[] {
   return pods.filter((p) => entries.some((e) => podMatches(p, e)));
 }
 
+/**
+ * Statuses that don't stop a monitor that is already running: the cluster is being
+ * checked again (opening it from the hotbar, the reconnect button, the health check) or
+ * didn't answer once. The watches retry by themselves, so the history and the alerts go on.
+ */
+const KEEPS_RUNNING = new Set(["connected", "connecting", "offline"]);
+
+/**
+ * The clusters whose pod monitor runs: every connected cluster with something watched,
+ * plus the ones already running that are only being checked again. A cluster that was
+ * never connected, or needs a new login, doesn't start one.
+ */
+export function monitoredClusters(statuses: Record<string, { status: string }>, watched: Record<string, string[]>, running: ReadonlySet<string>): string[] {
+  return Object.keys(statuses)
+    .filter((id) => watched[id]?.length)
+    .filter((id) => statuses[id].status === "connected" || (running.has(id) && KEEPS_RUNNING.has(statuses[id].status)))
+    .sort();
+}
+
 export function podKey(p: KObject): string {
   return `${p.metadata.namespace ?? ""}/${p.metadata.name}`;
 }

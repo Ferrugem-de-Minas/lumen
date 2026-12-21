@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertText, diffPods, entriesOf, entryKey, eventAlerts, parseEntry, podMatches, podResources, QUIET_MS, snapshot, type WatchEntry } from "../monitor";
+import { alertText, diffPods, entriesOf, entryKey, eventAlerts, monitoredClusters, parseEntry, podMatches, podResources, QUIET_MS, snapshot, type WatchEntry } from "../monitor";
 import type { KObject } from "../../api/types";
 
 const pod = (name: string, opts: { owner?: { kind: string; name: string }; hash?: string; status?: any; limits?: any; ns?: string } = {}): KObject => ({
@@ -101,5 +101,32 @@ describe("quando avisar", () => {
     expect(eventAlerts([ev("2", "a", "Unhealthy", 13, 2)], pods, since, seen, recent)).toEqual([]);
     expect(eventAlerts([ev("2", "a", "Unhealthy", 11 + QUIET_MS / 60_000, 3)], pods, since, seen, recent)).toHaveLength(1);
     expect(eventAlerts([ev("5", "a", "FailedMount", 14)], pods, since, seen, recent)).toHaveLength(1);
+  });
+});
+
+describe("em quais clusters o monitor roda", () => {
+  const watched = { a: ["Deployment/dev/web"], b: ["Pod/dev/api"], c: [] };
+  const st = (status: string) => ({ status });
+
+  it("roda em todos os clusters conectados com algo no monitor, ao mesmo tempo", () => {
+    expect(monitoredClusters({ b: st("connected"), a: st("connected"), c: st("connected") }, watched, new Set())).toEqual(["a", "b"]);
+  });
+
+  it("conectar outro cluster, ou voltar para um já aberto, não para o monitor dos outros", () => {
+    let running: ReadonlySet<string> = new Set(monitoredClusters({ a: st("connected") }, watched, new Set()));
+    running = new Set(monitoredClusters({ a: st("connected"), b: st("connecting") }, watched, running));
+    expect([...running]).toEqual(["a"]);
+    running = new Set(monitoredClusters({ a: st("connected"), b: st("connected") }, watched, running));
+    expect([...running]).toEqual(["a", "b"]);
+    // Clicar de novo no cluster "a" o verifica outra vez: o monitor dele continua.
+    expect(monitoredClusters({ a: st("connecting"), b: st("connected") }, watched, running)).toEqual(["a", "b"]);
+    expect(monitoredClusters({ a: st("offline"), b: st("connected") }, watched, running)).toEqual(["a", "b"]);
+  });
+
+  it("não começa num cluster que ainda não conectou, e para quando precisa de login ou foi desconectado", () => {
+    expect(monitoredClusters({ a: st("connecting"), b: st("offline") }, watched, new Set())).toEqual([]);
+    const running = new Set(["a", "b"]);
+    expect(monitoredClusters({ a: st("auth_failed"), b: st("sso_login_required") }, watched, running)).toEqual([]);
+    expect(monitoredClusters({ b: st("connected") }, watched, running)).toEqual(["b"]);
   });
 });

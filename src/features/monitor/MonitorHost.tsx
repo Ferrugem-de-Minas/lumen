@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { useStore } from "../../state/store";
 import { usePoll, useWatch } from "../../services/useWatch";
 import { dropUsage, pushAlerts, recordUsage, setMonitorNs } from "../../services/monitor";
-import { diffPods, entriesOf, eventAlerts, podKey, snapshot, watchedPods, type PodSnap, type WatchEntry } from "../../lib/monitor";
+import { diffPods, entriesOf, eventAlerts, monitoredClusters, podKey, snapshot, watchedPods, type PodSnap, type WatchEntry } from "../../lib/monitor";
 import { RESOURCES } from "../resources/catalog";
 
 /**
@@ -12,11 +12,15 @@ import { RESOURCES } from "../resources/catalog";
  */
 export function MonitorHost() {
   const watched = useStore((s) => s.settings?.watchedPods ?? {});
-  const connected = useStore((s) => Object.keys(s.statuses).filter((id) => s.statuses[id].status === "connected").sort().join(","));
-  const ids = connected ? connected.split(",") : [];
+  const statuses = useStore((s) => s.statuses);
+  // Opening a cluster again marks it as "connecting" for a moment; the monitor of each
+  // cluster keeps running through that, instead of starting over and losing its history.
+  const running = useRef<ReadonlySet<string>>(new Set());
+  const ids = monitoredClusters(statuses, watched, running.current);
+  running.current = new Set(ids);
   return (
     <>
-      {ids.filter((ctx) => watched[ctx]?.length).map((ctx) => (
+      {ids.map((ctx) => (
         <ClusterMonitor key={ctx} ctx={ctx} keys={watched[ctx]} />
       ))}
     </>
