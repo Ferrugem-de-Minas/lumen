@@ -61,7 +61,11 @@ export async function openCluster(id: string, manual = true) {
     active: id,
     view: s.active === id && s.view !== "catalog" && s.view !== "settings" ? s.view : "overview",
     detail: null,
-    statuses: { ...s.statuses, [id]: { ...(s.statuses[id] ?? { id, version: null, platform: null, message: null, defaultNamespace: null }), status: "connecting" } },
+    // Going back to a cluster that is already connected (the hotbar) only checks it again
+    // in the background, so its pages and pod monitor don't start over.
+    statuses: !manual && s.statuses[id]?.status === "connected"
+      ? s.statuses
+      : { ...s.statuses, [id]: { ...(s.statuses[id] ?? { id, version: null, platform: null, message: null, defaultNamespace: null }), status: "connecting" } },
   }));
   const st = await api.connect(id, manual);
   setState((s) => ({ statuses: { ...s.statuses, [id]: st } }));
