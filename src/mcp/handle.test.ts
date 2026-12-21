@@ -64,7 +64,7 @@ const go = (name: string, args: any = {}, call = testCall()) => run(handlers, na
 
 beforeEach(async () => {
   db.calls = [];
-  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true };
+  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true, hiddenColumns: {} };
   db.objects = {
     "Deployment/dev/web": { kind: "Deployment", metadata: { name: "web", namespace: "dev", uid: "u", resourceVersion: "1" }, spec: { replicas: 2, image: "web:1" } },
     "Secret/dev/db": { kind: "Secret", metadata: { name: "db", namespace: "dev", uid: "s", resourceVersion: "1" }, data: { password: btoa("hunter22"), user: btoa("ana") } },
@@ -195,6 +195,15 @@ it("liga e desliga o fechar para a bandeja, e desfaz", async () => {
   expect(db.settings.closeToTray).toBe(false);
   await go("undo");
   expect(db.settings.closeToTray).toBe(true);
+});
+
+it("esconde e mostra colunas das listas, valida as chaves e desfaz", async () => {
+  expect(await go("edit_settings", { hidden_columns: { pods: ["node", "qos"] } })).toContain(`"node"`);
+  expect(db.settings.hiddenColumns).toEqual({ pods: ["node", "qos"] });
+  await expect(go("edit_settings", { hidden_columns: { pods: ["cor"] } })).rejects.toThrow(/its columns are: namespace/);
+  await expect(go("edit_settings", { hidden_columns: { potatoes: [] } })).rejects.toThrow(/unknown list/);
+  await go("undo");
+  expect(db.settings.hiddenColumns).toEqual({});
 });
 
 it("esconde variáveis com nome de segredo e mostra só o que mudou", () => {

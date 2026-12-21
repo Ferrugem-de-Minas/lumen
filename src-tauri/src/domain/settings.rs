@@ -66,6 +66,8 @@ pub struct Settings {
     pub watched_pods: BTreeMap<String, Vec<String>>,
     /// Fechar a janela deixa o Lumen rodando no ícone da bandeja, como o Slack.
     pub close_to_tray: bool,
+    /// lista (pods, deployments...) -> colunas escondidas no menu de colunas.
+    pub hidden_columns: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for Settings {
@@ -86,6 +88,7 @@ impl Default for Settings {
             helm_path: None,
             watched_pods: BTreeMap::new(),
             close_to_tray: true,
+            hidden_columns: BTreeMap::new(),
         }
     }
 }

@@ -94,6 +94,8 @@ export interface Settings {
   watchedPods: Record<string, string[]>;
   /** Closing the window keeps Lumen running in the system tray. */
   closeToTray: boolean;
+  /** list (pods, deployments...) -> keys of the hidden columns. */
+  hiddenColumns: Record<string, string[]>;
 }
 
 export interface ResourceRef {

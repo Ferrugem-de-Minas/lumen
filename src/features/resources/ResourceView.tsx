@@ -1,6 +1,6 @@
 import { locale, tr } from "../../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BellRing, CircleHelp, ListChecks, Lock, MoreHorizontal, Search, ShieldAlert, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BellRing, CircleHelp, Columns3, ListChecks, Lock, MoreHorizontal, Search, ShieldAlert, Trash2, X } from "lucide-react";
 import { toast, useStore } from "../../state/store";
 import { useWatch, usePoll } from "../../services/useWatch";
 import { api } from "../../api";
@@ -14,6 +14,8 @@ import { changeWatch, entryFor } from "../../services/monitor";
 import { Button, Empty, IconButton, Spinner } from "../../components/ui";
 import { searchObjects } from "../../lib/search";
 import type { Tone } from "../../lib/status";
+import { hiddenColumns, toggleColumn } from "../../lib/columns";
+import { saveSettings } from "../../services/clusters";
 
 const ROW_H = 38;
 
@@ -29,6 +31,8 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   const [onlyChecked, setOnlyChecked] = useState(false);
   const anchor = useRef<string | null>(null);
   const [menu, setMenu] = useState<{ o: KObject; x: number; y: number } | null>(null);
+  const [colMenu, setColMenu] = useState<{ x: number; y: number } | null>(null);
+  const savedHidden = useStore((s) => s.settings?.hiddenColumns?.[def.id]);
   const scroller = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, h: 600 });
 
@@ -45,7 +49,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     anchor.current = null;
   }, [def.id, ctx]);
 
-  const columns: Column[] = useMemo(
+  const allColumns: Column[] = useMemo(
     () => [
       {
         key: "name",
@@ -58,6 +62,12 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     ],
     [def],
   );
+  const hidden = useMemo(() => hiddenColumns(def.columns, savedHidden), [def, savedHidden]);
+  const columns = useMemo(() => allColumns.filter((c) => !hidden.has(c.key)), [allColumns, hidden]);
+  const switchColumn = (key: string) =>
+    saveSettings((s) => {
+      s.hiddenColumns = { ...(s.hiddenColumns ?? {}), [def.id]: toggleColumn(def.columns, s.hiddenColumns?.[def.id], key) };
+    }).catch(handleError);
 
   const searched = useMemo(() => searchObjects(items, query, def.ref.kind), [items, query, def]);
 
@@ -79,7 +89,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     let list = searched;
     if (def.facet && facets.size) list = list.filter((o) => facets.has(def.facet!(o).text));
     if (onlyChecked) list = list.filter((o) => checked.has(o.metadata.uid));
-    const col = columns.find((c) => c.key === sort.key);
+    const col = allColumns.find((c) => c.key === sort.key);
     const f = col?.sort ?? ((o: KObject) => o.metadata.name);
     return [...list].sort((a, b) => {
       const x = f(a, rowCtx);
@@ -88,7 +98,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
       return r * sort.dir || a.metadata.name.localeCompare(b.metadata.name);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searched, facets, onlyChecked, checked, sort, columns, podM.data, nodeM.data]);
+  }, [searched, facets, onlyChecked, checked, sort, allColumns, podM.data, nodeM.data]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -99,7 +109,10 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   }, []);
 
   useEffect(() => {
-    const close = () => setMenu(null);
+    const close = () => {
+      setMenu(null);
+      setColMenu(null);
+    };
     window.addEventListener("click", close);
     window.addEventListener("blur", close);
     return () => {
@@ -230,7 +243,11 @@ export function ResourceView({ def }: { def: ResourceDef }) {
               {sort.key === c.key && (sort.dir === 1 ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
             </div>
           ))}
-          <div className="th" />
+          <div className="th right">
+            <IconButton title={tr("Colunas", "Columns")} onClick={(e) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setMenu(null); setColMenu(colMenu ? null : { x: r.right - 220, y: r.bottom + 4 }); }}>
+              <Columns3 size={14} />
+            </IconButton>
+          </div>
         </div>
         <div className="tbody" ref={scroller} onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })}>
           {loading && <div className="table-loading"><Spinner />{tr(" carregando ", " loading ")}{def.title.toLowerCase()}…</div>}
@@ -271,6 +288,17 @@ export function ResourceView({ def }: { def: ResourceDef }) {
           </div>
         </div>
       </div>
+      {colMenu && (
+        <div className="menu col-menu" style={{ left: Math.max(8, colMenu.x), top: colMenu.y }} onClick={(e) => e.stopPropagation()}>
+          <div className="menu-title">{tr("Colunas visíveis", "Visible columns")}</div>
+          {def.columns.map((c) => (
+            <label key={c.key} className="menu-item">
+              <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => switchColumn(c.key)} />
+              {c.title}
+            </label>
+          ))}
+        </div>
+      )}
       {menu && (
         <div className="menu" style={{ left: Math.min(menu.x, window.innerWidth - 220), top: Math.min(menu.y, window.innerHeight - 320) }} onClick={(e) => e.stopPropagation()}>
           {actionsFor(ctx, def.ref, menu.o).map((a) => (
