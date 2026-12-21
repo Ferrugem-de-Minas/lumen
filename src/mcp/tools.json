@@ -242,7 +242,7 @@
         },
         "search": {
           "type": "string",
-          "description": "Only names with this text."
+          "description": "Same search as the list in the app. Every term must match: plain text looks in name, namespace, labels, status, node, IPs, images and owners; field:text looks in one field (name, ns, status, node, ip, image, container, owner, label); key=value and key!=value match labels; a leading - excludes; \"a phrase\" and /regex/ work too. Example: status:crashloop -ns:kube-system app=web."
         },
         "only_problems": {
           "type": "boolean",

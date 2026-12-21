@@ -25,7 +25,8 @@ A interface segue o idioma do sistema: português ou inglês.
   O app lê o PATH do shell de login (como o Lens) e pausa as reconexões depois de 3 falhas
   de autenticação, para um kubelogin não abrir abas em sequência (lógica do Freelens).
 - **Recursos**: Workloads, Configuração, Rede, Armazenamento, RBAC e **CRDs** (descobertos
-  por discovery), em tabelas com **watch em tempo real**, busca, ordenação, seleção em lote
+  por discovery), em tabelas com **watch em tempo real**, busca por campo, label, status e regex,
+  filtros rápidos por status, ordenação, seleção em lote (Shift e Ctrl+clique)
   e menu de ações. Seletor de namespaces (um ou vários).
 - **Detalhes** em painel lateral: visão geral por tipo (pod, workload, nó, service, configmap,
   secret com revelar/copiar, cronjob, ingress), YAML e eventos.

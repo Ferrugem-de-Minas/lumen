@@ -1,6 +1,6 @@
 import { locale, tr } from "../../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BellRing, Lock, MoreHorizontal, Search, ShieldAlert, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BellRing, CircleHelp, ListChecks, Lock, MoreHorizontal, Search, ShieldAlert, Trash2, X } from "lucide-react";
 import { toast, useStore } from "../../state/store";
 import { useWatch, usePoll } from "../../services/useWatch";
 import { api } from "../../api";
@@ -12,6 +12,8 @@ import { actionsFor, deleteMany } from "./objectActions";
 import { confirm } from "../../services/confirm";
 import { changeWatch, entryFor } from "../../services/monitor";
 import { Button, Empty, IconButton, Spinner } from "../../components/ui";
+import { searchObjects } from "../../lib/search";
+import type { Tone } from "../../lib/status";
 
 const ROW_H = 38;
 
@@ -23,6 +25,9 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [facets, setFacets] = useState<Set<string>>(new Set());
+  const [onlyChecked, setOnlyChecked] = useState(false);
+  const anchor = useRef<string | null>(null);
   const [menu, setMenu] = useState<{ o: KObject; x: number; y: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, h: 600 });
@@ -33,7 +38,12 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   const nodeM = usePoll(needsNodeMetrics ? () => api.nodeMetrics(ctx) : null, 15000, [ctx, needsNodeMetrics]);
   const rowCtx: RowCtx = { podMetrics: podM.data ?? undefined, nodeMetrics: nodeM.data ?? undefined };
 
-  useEffect(() => setChecked(new Set()), [def.id, ctx]);
+  useEffect(() => {
+    setChecked(new Set());
+    setFacets(new Set());
+    setOnlyChecked(false);
+    anchor.current = null;
+  }, [def.id, ctx]);
 
   const columns: Column[] = useMemo(
     () => [
@@ -49,16 +59,26 @@ export function ResourceView({ def }: { def: ResourceDef }) {
     [def],
   );
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = items;
-    if (q) {
-      const terms = q.split(/\s+/);
-      list = items.filter((o) => {
-        const hay = `${o.metadata.name} ${o.metadata.namespace ?? ""} ${Object.entries(o.metadata.labels ?? {}).map(([k, v]) => `${k}=${v}`).join(" ")}`.toLowerCase();
-        return terms.every((t) => hay.includes(t));
-      });
+  const searched = useMemo(() => searchObjects(items, query, def.ref.kind), [items, query, def]);
+
+  /** How many items of each status the search found, for the quick filters. */
+  const facetCounts = useMemo(() => {
+    if (!def.facet) return [];
+    const m = new Map<string, { tone: Tone; n: number }>();
+    for (const o of searched) {
+      const f = def.facet(o);
+      const e = m.get(f.text);
+      if (e) e.n++;
+      else m.set(f.text, { tone: f.tone, n: 1 });
     }
+    for (const f of facets) if (!m.has(f)) m.set(f, { tone: "muted", n: 0 });
+    return [...m.entries()].map(([text, e]) => ({ text, ...e })).sort((a, b) => b.n - a.n || a.text.localeCompare(b.text));
+  }, [searched, def, facets]);
+
+  const filtered = useMemo(() => {
+    let list = searched;
+    if (def.facet && facets.size) list = list.filter((o) => facets.has(def.facet!(o).text));
+    if (onlyChecked) list = list.filter((o) => checked.has(o.metadata.uid));
     const col = columns.find((c) => c.key === sort.key);
     const f = col?.sort ?? ((o: KObject) => o.metadata.name);
     return [...list].sort((a, b) => {
@@ -68,7 +88,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
       return r * sort.dir || a.metadata.name.localeCompare(b.metadata.name);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, query, sort, columns, podM.data, nodeM.data]);
+  }, [searched, facets, onlyChecked, checked, sort, columns, podM.data, nodeM.data]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -92,16 +112,46 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   const end = Math.min(filtered.length, start + Math.ceil(scroll.h / ROW_H) + 20);
   const grid = `34px ${columns.map((c) => c.width ?? "minmax(160px, 1fr)").join(" ")} 40px`;
   const allChecked = filtered.length > 0 && filtered.every((o) => checked.has(o.metadata.uid));
+  const someChecked = !allChecked && filtered.some((o) => checked.has(o.metadata.uid));
 
-  const toggleAll = () => setChecked(allChecked ? new Set() : new Set(filtered.map((o) => o.metadata.uid)));
-  const toggle = (uid: string) =>
+  // "Select all" acts on what is visible and keeps what was selected before under other searches.
+  const toggleAll = () =>
     setChecked((s) => {
       const n = new Set(s);
-      n.has(uid) ? n.delete(uid) : n.add(uid);
+      for (const o of filtered) allChecked ? n.delete(o.metadata.uid) : n.add(o.metadata.uid);
+      return n;
+    });
+  /** With Shift, selects or clears everything between the last clicked item and this one. */
+  const toggle = (uid: string, range = false) => {
+    const from = range && anchor.current ? filtered.findIndex((o) => o.metadata.uid === anchor.current) : -1;
+    const to = filtered.findIndex((o) => o.metadata.uid === uid);
+    setChecked((s) => {
+      const n = new Set(s);
+      const on = !n.has(uid);
+      const uids = from >= 0 && to >= 0 ? filtered.slice(Math.min(from, to), Math.max(from, to) + 1).map((o) => o.metadata.uid) : [uid];
+      for (const u of uids) on ? n.add(u) : n.delete(u);
+      return n;
+    });
+    anchor.current = uid;
+  };
+  const clearChecked = () => {
+    setChecked(new Set());
+    setOnlyChecked(false);
+  };
+  const toggleFacet = (text: string) =>
+    setFacets((s) => {
+      const n = new Set(s);
+      n.has(text) ? n.delete(text) : n.add(text);
       return n;
     });
 
-  const selectedItems = filtered.filter((o) => checked.has(o.metadata.uid));
+  // Selected items stay selected when the search changes; the actions use all of them.
+  const selectedItems = useMemo(() => items.filter((o) => checked.has(o.metadata.uid)), [items, checked]);
+  const narrowed = !!query.trim() || facets.size > 0 || onlyChecked;
+
+  useEffect(() => {
+    if (onlyChecked && !selectedItems.length) setOnlyChecked(false);
+  }, [onlyChecked, selectedItems.length]);
 
   if (error && !items.length) {
     const forbidden = errorCode === "forbidden";
@@ -121,15 +171,18 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   return (
     <div className="view">
       <ViewHeader def={def} count={filtered.length} total={items.length} query={query} setQuery={setQuery}>
-        {checked.size > 0 && (
+        {selectedItems.length > 0 && (
           <div className="bulk">
-            <span>{checked.size}{tr(" selecionados", " selected")}</span>
+            <span>{selectedItems.length}{tr(" selecionados", " selected")}</span>
+            <Button size="sm" variant={onlyChecked ? "primary" : undefined} icon={<ListChecks size={13} />} onClick={() => setOnlyChecked((v) => !v)} title={tr("Mostrar só os itens selecionados", "Show only the selected items")}>
+              {onlyChecked ? tr("Mostrar todos", "Show all") : tr("Só selecionados", "Only selected")}
+            </Button>
             {selectedItems.some((o) => entryFor(def.ref.kind, o)) && (
               <Button size="sm" icon={<BellRing size={13} />} onClick={async () => {
                 try {
                   const r = await changeWatch(ctx, selectedItems.map((o) => entryFor(def.ref.kind, o)!).filter(Boolean));
                   toast("ok", tr(`${r.added.length} adicionados ao monitor de pods`, `${r.added.length} added to the pod monitor`));
-                  setChecked(new Set());
+                  clearChecked();
                 } catch (e) {
                   handleError(e);
                 }
@@ -137,16 +190,36 @@ export function ResourceView({ def }: { def: ResourceDef }) {
                 {tr("Monitorar", "Monitor")}
               </Button>
             )}
-            <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => confirm(tr(`Excluir ${checked.size} ${def.title.toLowerCase()}?`, `Delete ${checked.size} ${def.title.toLowerCase()}?`), tr("Isso não pode ser desfeito.", "This can't be undone."), async () => { await deleteMany(ctx, def.ref, selectedItems); setChecked(new Set()); }, { danger: true, confirmLabel: tr("Excluir", "Delete") })}>
+            <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => confirm(tr(`Excluir ${selectedItems.length} ${def.title.toLowerCase()}?`, `Delete ${selectedItems.length} ${def.title.toLowerCase()}?`), tr("Isso não pode ser desfeito.", "This can't be undone."), async () => { await deleteMany(ctx, def.ref, selectedItems); clearChecked(); }, { danger: true, confirmLabel: tr("Excluir", "Delete") })}>
               {tr("Excluir", "Delete")}
             </Button>
+            <IconButton title={tr("Limpar seleção", "Clear selection")} onClick={clearChecked}>
+              <X size={14} />
+            </IconButton>
           </div>
         )}
       </ViewHeader>
+      {facetCounts.length > 0 && (
+        <div className="chips facets">
+          {facetCounts.map((f) => (
+            <button key={f.text} className={`chip facet ${f.tone} ${facets.has(f.text) ? "on" : ""}`} aria-pressed={facets.has(f.text)} onClick={() => toggleFacet(f.text)}>
+              <span className="facet-dot" />
+              {f.text}
+              <b>{f.n}</b>
+            </button>
+          ))}
+          {facets.size > 0 && (
+            <button className="chip" onClick={() => setFacets(new Set())}>
+              <X size={11} />
+              {tr("Limpar filtros", "Clear filters")}
+            </button>
+          )}
+        </div>
+      )}
       {error && <div className="banner warn">{error}{tr(" — tentando reconectar…", " — trying to reconnect…")}</div>}
       <div className="table" role="table">
         <div className="thead" style={{ gridTemplateColumns: grid }} role="row">
-          <div className="th"><input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label={tr("Selecionar todos", "Select all")} /></div>
+          <div className="th"><input type="checkbox" checked={allChecked} ref={(el) => { if (el) el.indeterminate = someChecked; }} onChange={toggleAll} aria-label={tr("Selecionar todos", "Select all")} /></div>
           {columns.map((c) => (
             <div
               key={c.key}
@@ -161,7 +234,7 @@ export function ResourceView({ def }: { def: ResourceDef }) {
         </div>
         <div className="tbody" ref={scroller} onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })}>
           {loading && <div className="table-loading"><Spinner />{tr(" carregando ", " loading ")}{def.title.toLowerCase()}…</div>}
-          {!loading && !filtered.length && <Empty title={query ? tr("Nada corresponde à busca", "Nothing matches the search") : tr(`Nenhum item em ${def.title}`, `No items in ${def.title}`)} />}
+          {!loading && !filtered.length && <Empty title={narrowed ? tr("Nada corresponde à busca", "Nothing matches the search") : tr(`Nenhum item em ${def.title}`, `No items in ${def.title}`)} />}
           <div style={{ height: filtered.length * ROW_H, position: "relative" }}>
             {filtered.slice(start, end).map((o, i) => {
               const sel = detail?.name === o.metadata.name && detail?.namespace === o.metadata.namespace && detail.ref.kind === def.ref.kind;
@@ -171,11 +244,18 @@ export function ResourceView({ def }: { def: ResourceDef }) {
                   role="row"
                   className={`tr ${sel ? "sel" : ""} ${checked.has(o.metadata.uid) ? "checked" : ""} ${o.metadata.deletionTimestamp ? "deleting" : ""}`}
                   style={{ gridTemplateColumns: grid, top: (start + i) * ROW_H, height: ROW_H }}
-                  onClick={() => showDetail(def.ref, o)}
+                  onClick={(e) => {
+                    // Ctrl/Cmd-click selects the row, Shift-click selects a range, like in a file manager.
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                      e.preventDefault();
+                      window.getSelection()?.removeAllRanges();
+                      toggle(o.metadata.uid, e.shiftKey);
+                    } else showDetail(def.ref, o);
+                  }}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ o, x: e.clientX, y: e.clientY }); }}
                 >
                   <div className="td" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={checked.has(o.metadata.uid)} onChange={() => toggle(o.metadata.uid)} aria-label={tr(`Selecionar ${o.metadata.name}`, `Select ${o.metadata.name}`)} />
+                    <input type="checkbox" checked={checked.has(o.metadata.uid)} onChange={() => {}} onClick={(e) => toggle(o.metadata.uid, e.shiftKey)} aria-label={tr(`Selecionar ${o.metadata.name}`, `Select ${o.metadata.name}`)} />
                   </div>
                   {columns.map((c) => (
                     <div key={c.key} className={`td ${c.align === "right" ? "right" : ""}`}>{c.render(o, rowCtx)}</div>
@@ -205,18 +285,60 @@ export function ResourceView({ def }: { def: ResourceDef }) {
   );
 }
 
+const SEARCH_HELP: [string, string][] = [
+  ["web", tr("procura em nome, namespace, labels, status, nó, IP, imagem e dono", "looks in name, namespace, labels, status, node, IP, image and owner")],
+  ["status:crashloop", tr("só no status (também ns:, name:, node:, ip:, image:, container:, owner:, label:)", "only in the status (also ns:, name:, node:, ip:, image:, container:, owner:, label:)")],
+  ["app=web", tr("label com esse valor", "label with this value")],
+  ["app!=web", tr("sem esse label", "without this label")],
+  ["-status:running", tr("menos na frente exclui", "a minus in front excludes")],
+  ['"web 1"', tr("frase exata", "exact phrase")],
+  ["/^api-\\d+/", tr("expressão regular", "regular expression")],
+];
+
 function ViewHeader({ def, count, total, query, setQuery, children }: { def: ResourceDef; count: number; total?: number; query: string; setQuery: (q: string) => void; children?: React.ReactNode }) {
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (!help) return;
+    const close = () => setHelp(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [help]);
   return (
     <div className="view-head">
       <div>
         <h1>{def.title}</h1>
-        <div className="sub mono">{def.ref.group || "core"}/{def.ref.version} · {count}{total != null && total !== count ? ` de ${total}` : ""}{tr(" itens", " items")}</div>
+        <div className="sub mono">{def.ref.group || "core"}/{def.ref.version} · {count}{total != null && total !== count ? `${tr(" de ", " of ")}${total}` : ""}{tr(" itens", " items")}</div>
       </div>
       <div className="spacer" />
       {children}
-      <div className="search">
+      <div className="search search-rich">
         <Search size={14} />
-        <input placeholder={tr("Buscar por nome, namespace ou label", "Search by name, namespace or label")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          placeholder={tr("Buscar: texto, status:running, app=web, -ns:kube-system", "Search: text, status:running, app=web, -ns:kube-system")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          spellCheck={false}
+        />
+        {query && (
+          <button className="search-btn" title={tr("Limpar busca", "Clear search")} onClick={() => setQuery("")}>
+            <X size={13} />
+          </button>
+        )}
+        <button className={`search-btn ${help ? "on" : ""}`} title={tr("Como buscar", "How to search")} onClick={(e) => { e.stopPropagation(); setHelp((v) => !v); }}>
+          <CircleHelp size={13} />
+        </button>
+        {help && (
+          <div className="search-help" onClick={(e) => e.stopPropagation()}>
+            <div className="search-help-title">{tr("Todos os termos precisam bater. Clique num exemplo para usar.", "Every term must match. Click an example to use it.")}</div>
+            {SEARCH_HELP.map(([q, what]) => (
+              <button key={q} className="search-help-row" onClick={() => { setQuery(q); setHelp(false); }}>
+                <code>{q}</code>
+                <span>{what}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
