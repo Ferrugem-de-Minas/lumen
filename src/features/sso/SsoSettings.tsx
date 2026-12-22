@@ -42,7 +42,7 @@ export function SsoSettings() {
         return (
           <div key={p.id} className="profile-card">
             <div className="row">
-              <div>
+              <div className="profile-id">
                 <div className="strong">{p.name}</div>
                 <div className="mono small dim">{p.issuerUrl} · client {p.clientId}</div>
               </div>
