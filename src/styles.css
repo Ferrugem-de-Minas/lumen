@@ -402,6 +402,8 @@ button.chip.facet { cursor: pointer; }
 .settings-body { padding: 16px 0; max-width: 900px; }
 .profile-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); }
 .profile-card.compact { padding: 10px 12px; }
+/* A URL has no spaces to break at: without this it pushes the badge out of the card. */
+.profile-id { min-width: 0; overflow-wrap: anywhere; }
 .path-row { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .code { background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12px/1.5 var(--mono); overflow: auto; user-select: text; white-space: pre; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }

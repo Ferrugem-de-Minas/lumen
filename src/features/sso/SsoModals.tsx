@@ -51,7 +51,7 @@ export function SsoPanel({ onClose }: { onClose: () => void }) {
             <div key={p.id} className="profile-card compact">
               <div className="row">
                 <div className="avatar sm">{(st?.user?.name ?? p.name).slice(0, 1).toUpperCase()}</div>
-                <div>
+                <div className="profile-id">
                   <div className="strong">{st?.user?.name ?? st?.user?.preferred_username ?? p.name}</div>
                   <div className="small dim">{st?.user?.email ?? p.issuerUrl}</div>
                 </div>
