@@ -1,13 +1,13 @@
 import { api, logsChannel, termChannel, termExitChannel } from "../api";
-import { openLocalTerminal, openLogs, openNodeShell, openPodShell } from "../services/dock";
+import { LOG_KINDS, openLocalTerminal, openLogs, openNodeShell, openPodShell, openWorkloadLogsOf } from "../services/dock";
 import { startForward, stopForward } from "../services/forwards";
 import { RESOURCES } from "../features/resources/catalog";
 import { openTerminals } from "../features/terminal/Terminal";
 import { tr } from "../lib/i18n";
 import { closeDockTab, contextLabel, getState, setState } from "../state/store";
-import type { LogOptions } from "../api/types";
+import type { KObject, LogOptions, ResourceRef, WorkloadRef } from "../api/types";
 import { absolute, find, hideText, type Args, type Call, type Handler } from "./bridge";
-import { clusterOf } from "./cluster";
+import { clusterOf, refOf } from "./cluster";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ANSI = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Z0-9]|[=>78])/g;
@@ -19,6 +19,24 @@ async function container(ctx: string, a: Args): Promise<string> {
   const names: string[] = [...(p.spec?.containers ?? []), ...(p.spec?.initContainers ?? [])].map((c: any) => c.name);
   if (a.container && !names.includes(a.container)) throw new Error(`container not found: "${a.container}". There is: ${names.join(", ")}`);
   return a.container ?? names[0];
+}
+
+function checkContainer(o: KObject, wanted: string) {
+  const spec = o.spec?.template?.spec;
+  const names: string[] = [...(spec?.initContainers ?? []), ...(spec?.containers ?? [])].map((x: any) => x.name);
+  if (!names.includes(wanted)) throw new Error(`container not found: "${wanted}". There is: ${names.join(", ")}`);
+}
+
+/** With "kind" and "name", the logs are of every pod of a workload. */
+async function workload(ctx: string, a: Args): Promise<{ w: WorkloadRef; o: KObject; ref: ResourceRef } | null> {
+  if (a.pod && (a.kind || a.name)) throw new Error('use "pod", or "kind" and "name"');
+  if (a.pod) return null;
+  if (!a.kind || !a.name) throw new Error('missing "pod", or "kind" and "name" of a workload');
+  const ref = await refOf(ctx, a.kind);
+  if (!LOG_KINDS.includes(ref.kind)) throw new Error(`"kind" must be one of: ${LOG_KINDS.join(", ")}`);
+  if (a.previous) throw new Error('"previous" only works with "pod"');
+  const o = await api.get(ctx, ref, a.namespace, a.name);
+  return { w: { namespace: a.namespace, kind: ref.kind, name: a.name }, o, ref };
 }
 
 /** Junta os logs que já existem, sem acompanhar. */
@@ -108,26 +126,36 @@ const KEYS: Record<string, string> = { enter: "\r", tab: "\t", escape: "\x1b", u
 export const terminalTools: Record<string, Handler> = {
   view_logs: async (a, call) => {
     const c = clusterOf(a.cluster);
-    const name = await container(c.id, a);
-    const opts: LogOptions = { container: name, tailLines: a.search ? null : (a.lines ?? 200), previous: !!a.previous, timestamps: !!a.timestamps, sinceSeconds: a.since_minutes ? a.since_minutes * 60 : null, follow: false };
-    let lines = (await logs(c.id, a, opts, call)).map((l) => l.replace(ANSI, ""));
-    if (a.search) lines = lines.filter((l) => l.toLowerCase().includes(a.search.toLowerCase())).slice(-(a.lines ?? 200));
-    return hideText(lines.join("\n")) || `there are no log lines in the container ${name}`;
+    const all = await workload(c.id, a);
+    const name = all ? null : await container(c.id, a);
+    if (all && a.container) checkContainer(all.o, a.container);
+    const opts: LogOptions = { container: name ?? a.container ?? null, tailLines: a.search ? null : (a.lines ?? 200), previous: !!a.previous, timestamps: !!a.timestamps, sinceSeconds: a.since_minutes ? a.since_minutes * 60 : null, follow: false };
+    const text = all ? (await api.workloadLogsFetch(c.id, all.w, opts)).split("\n").filter(Boolean) : await logs(c.id, a, opts, call);
+    let lines = text.map((l) => l.replace(ANSI, ""));
+    if (a.search) lines = lines.filter((l) => l.toLowerCase().includes(a.search.toLowerCase()));
+    if (a.search || all) lines = lines.slice(-(a.lines ?? 200));
+    return hideText(lines.join("\n")) || `there are no log lines in ${name ? `the container ${name}` : `the pods of ${a.name}`}`;
   },
 
   save_logs: async (a, call) => {
     const c = clusterOf(a.cluster);
     const path = absolute(a.path);
-    const name = await container(c.id, a);
-    await call.confirm(tr(`Salvar os logs de "${a.pod}" neste arquivo?`, `Save the logs of "${a.pod}" to this file?`), [path, tr("Se o arquivo já existir, será substituído.", "If the file already exists, it will be replaced.")], tr("Salvar", "Save"));
-    await api.logsSave(c.id, a.namespace, a.pod, { container: name, tailLines: null, previous: !!a.previous, timestamps: !!a.timestamps, follow: false }, path);
-    call.done(tr(`Logs de "${a.pod}" salvos em ${path}`, `Logs of "${a.pod}" saved to ${path}`));
+    const all = await workload(c.id, a);
+    if (all && a.container) checkContainer(all.o, a.container);
+    const name = all ? null : await container(c.id, a);
+    const of = all ? `${all.w.kind} ${all.w.name}` : a.pod;
+    await call.confirm(tr(`Salvar os logs de "${of}" neste arquivo?`, `Save the logs of "${of}" to this file?`), [path, tr("Se o arquivo já existir, será substituído.", "If the file already exists, it will be replaced.")], tr("Salvar", "Save"));
+    if (all) await api.workloadLogsSave(c.id, all.w, { container: a.container ?? null, tailLines: null, previous: false, timestamps: !!a.timestamps, follow: false }, path);
+    else await api.logsSave(c.id, a.namespace, a.pod, { container: name, tailLines: null, previous: !!a.previous, timestamps: !!a.timestamps, follow: false }, path);
+    call.done(tr(`Logs de "${of}" salvos em ${path}`, `Logs of "${of}" saved to ${path}`));
     return `saved to ${path}`;
   },
 
   open_logs: async (a) => {
     const c = clusterOf(a.cluster);
-    openLogs(c.id, await pod(c.id, a), await container(c.id, a));
+    const all = await workload(c.id, a);
+    if (all) openWorkloadLogsOf(c.id, all.ref.kind, all.o);
+    else openLogs(c.id, await pod(c.id, a), await container(c.id, a));
     return "opened in the window";
   },
 
@@ -184,7 +212,7 @@ export const terminalTools: Record<string, Handler> = {
 
   close_tab: async (a, call) => {
     const tab = tabOf(a.tab);
-    if (tab.kind !== "logs" && (tab.kind !== "terminal" || openTerminals.get(tab.id)?.status() === "open")) {
+    if (tab.kind !== "logs" && tab.kind !== "files" && (tab.kind !== "terminal" || openTerminals.get(tab.id)?.status() === "open")) {
       await call.confirm(tr(`Fechar "${tab.title}"?`, `Close "${tab.title}"?`), [tab.kind === "terminal" ? tr("O que estiver rodando nele será interrompido.", "Whatever is running in it will be interrupted.") : tr("O que não foi salvo será perdido.", "What was not saved will be lost.")], tr("Fechar", "Close"));
     }
     closeDockTab(tab.id);

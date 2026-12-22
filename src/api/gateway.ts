@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { AppErr } from "./types";
 
 export function errMessage(e: unknown): string {
@@ -22,7 +22,8 @@ type Handler<T> = (m: T) => void;
 export function channel<T extends { id: string }>(event: string) {
   const handlers = new Map<string, Handler<T>>();
   const pending = new Map<string, { at: number; msgs: T[] }>();
-  listen<T>(event, (e) => {
+  // Listening on the window, and not globally, leaves out what belongs to the other windows.
+  getCurrentWebviewWindow().listen<T>(event, (e) => {
     const h = handlers.get(e.payload.id);
     if (h) return h(e.payload);
     const p = pending.get(e.payload.id) ?? { at: Date.now(), msgs: [] };

@@ -6,7 +6,8 @@ import { NAV } from "../resources/catalog";
 import { navigate } from "../../services/navigation";
 import { openCluster } from "../../services/clusters";
 import { openCreate, openLocalTerminal } from "../../services/dock";
-import { ssoLogin } from "../../services/sso";
+import { api } from "../../api";
+import { handleError, ssoLogin } from "../../services/sso";
 
 interface Cmd {
   id: string;
@@ -62,6 +63,7 @@ export function CommandPalette() {
       out.push({ id: "pf", title: "Port forwards", hint: tr("Rede", "Network"), run: () => navigate("port-forwards") });
     }
     for (const c of contexts) out.push({ id: `ctx:${c.id}`, title: contextLabel(c), hint: "cluster", run: () => openCluster(c.id, true) });
+    for (const c of contexts) out.push({ id: `win:${c.id}`, title: tr(`${contextLabel(c)} em nova janela`, `${contextLabel(c)} in a new window`), hint: tr("janela", "window"), run: () => void api.windowOpen(c.id).catch((e) => handleError(e)) });
     out.push({ id: "term", title: tr("Novo terminal local", "New local terminal"), hint: tr("ação", "action"), run: () => openLocalTerminal(getState().contexts.find((c) => c.id === getState().active) ?? null) });
     for (const p of profiles) out.push({ id: `sso:${p.id}`, title: tr(`Entrar com ${p.name}`, `Log in with ${p.name}`), hint: "SSO", run: () => ssoLogin(p.id) });
     out.push({ id: "catalog", title: tr("Catálogo de clusters", "Cluster catalog"), hint: tr("navegação", "navigation"), run: () => setState({ view: "catalog" }) });

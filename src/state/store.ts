@@ -1,11 +1,12 @@
 import { useRef, useSyncExternalStore } from "react";
-import type { ClusterStatus, ContextInfo, DiscoveredResource, ForwardInfo, KObject, ResourceRef, Settings, SsoStatus, Usage } from "../api/types";
+import type { ClusterStatus, ContextInfo, DiscoveredResource, ForwardInfo, KObject, PromptMsg, ResourceRef, Settings, SsoStatus, Usage, WorkloadRef } from "../api/types";
 import type { PodAlert } from "../lib/monitor";
 import type { UsageHistory } from "../lib/usage";
 
 export type DockTab =
   | { id: string; kind: "terminal"; title: string; ctx: string | null; mode: "pod" | "node" | "local"; target: { namespace?: string; pod?: string; container?: string; node?: string } }
-  | { id: string; kind: "logs"; title: string; ctx: string; namespace: string; pod: string; containers: string[]; container: string }
+  | { id: string; kind: "logs"; title: string; ctx: string; namespace: string; pod: string; containers: string[]; container: string; workload?: WorkloadRef }
+  | { id: string; kind: "files"; title: string; ctx: string; namespace: string; pod: string; containers: string[]; container: string }
   | { id: string; kind: "edit"; title: string; ctx: string; ref: ResourceRef; namespace?: string; name: string }
   | { id: string; kind: "create"; title: string; ctx: string; initial?: string };
 
@@ -59,6 +60,8 @@ export interface State {
   usageHistory: Record<string, UsageHistory>;
   alerts: MonitorAlert[];
   unseenAlerts: Record<string, number>;
+  /** Login programs waiting for an answer. */
+  prompts: PromptMsg[];
   palette: boolean;
   modal: null | { kind: string; payload?: any };
 }
@@ -83,6 +86,7 @@ const initial: State = {
   usageHistory: {},
   alerts: [],
   unseenAlerts: {},
+  prompts: [],
   palette: false,
   modal: null,
 };

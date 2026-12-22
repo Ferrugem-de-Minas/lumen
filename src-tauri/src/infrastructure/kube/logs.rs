@@ -10,7 +10,7 @@ use kube::api::{Api, LogParams};
 use kube::Client;
 use std::time::Duration;
 
-fn params(o: &LogOptions) -> LogParams {
+pub(super) fn params(o: &LogOptions) -> LogParams {
     LogParams {
         container: o.container.clone(),
         follow: o.follow,
@@ -27,7 +27,7 @@ pub async fn follow(client: Client, id: &str, ns: &str, pod: &str, opts: &LogOpt
     let reader = match api.log_stream(pod, &params(opts)).await {
         Ok(r) => r,
         Err(e) => {
-            events.logs(LogMsg { id: id.to_string(), lines: vec![], done: true, error: Some(AppError::from(e).to_string()) });
+            events.logs(LogMsg { id: id.to_string(), lines: vec![], origin: None, done: true, error: Some(AppError::from(e).to_string()) });
             return;
         }
     };
@@ -40,23 +40,23 @@ pub async fn follow(client: Client, id: &str, ns: &str, pod: &str, opts: &LogOpt
                 Some(Ok(line)) => {
                     buf.push(line);
                     if buf.len() >= 2000 {
-                        events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), done: false, error: None });
+                        events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), origin: None, done: false, error: None });
                     }
                 }
                 Some(Err(e)) => {
-                    events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), done: true, error: Some(e.to_string()) });
+                    events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), origin: None, done: true, error: Some(e.to_string()) });
                     return;
                 }
                 None => break,
             },
             _ = tick.tick() => {
                 if !buf.is_empty() {
-                    events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), done: false, error: None });
+                    events.logs(LogMsg { id: id.to_string(), lines: std::mem::take(&mut buf), origin: None, done: false, error: None });
                 }
             }
         }
     }
-    events.logs(LogMsg { id: id.to_string(), lines: buf, done: true, error: None });
+    events.logs(LogMsg { id: id.to_string(), lines: buf, origin: None, done: true, error: None });
 }
 
 /// Baixa o log inteiro (para salvar em arquivo).

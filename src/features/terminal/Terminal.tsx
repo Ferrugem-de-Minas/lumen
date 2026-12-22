@@ -1,13 +1,11 @@
 import { tr } from "../../lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { Terminal as XTerm } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import "@xterm/xterm/css/xterm.css";
+import type { Terminal as XTerm } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
 import { api, termChannel, termExitChannel } from "../../api";
 import { errMessage } from "../../api/gateway";
 import { useStore, type DockTab } from "../../state/store";
+import { b64ToBytes, createXterm } from "./xterm";
 
 type TermTab = Extract<DockTab, { kind: "terminal" }>;
 
@@ -15,13 +13,6 @@ type Status = "opening" | "open" | "closed";
 
 /** Terminais abertos, por id da aba: é por aqui que o MCP lê e digita. */
 export const openTerminals = new Map<string, { term: XTerm; status: () => Status; write: (data: string) => Promise<void> }>();
-
-function b64ToBytes(b64: string) {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -38,23 +29,8 @@ export function TerminalView({ tab, visible }: { tab: TermTab; visible: boolean 
 
   useEffect(() => {
     if (!host.current) return;
-    const light = theme === "light";
-    const term = new XTerm({
-      fontFamily: "JetBrains Mono, SFMono-Regular, Menlo, Consolas, monospace",
-      fontSize,
-      cursorBlink: true,
-      allowProposedApi: true,
-      scrollback: 10000,
-      theme: light
-        ? { background: "#fbfbfd", foreground: "#1f2430", cursor: "#4f5bd5", selectionBackground: "#c7cdf8" }
-        : { background: "#0c0e13", foreground: "#d7dae3", cursor: "#8b9bff", selectionBackground: "#2c3352" },
-    });
-    const f = new FitAddon();
+    const { term, fit: f } = createXterm(host.current, fontSize, theme);
     fit.current = f;
-    term.loadAddon(f);
-    term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri)));
-    term.open(host.current);
-    requestAnimationFrame(() => f.fit());
     openTerminals.set(tab.id, {
       term,
       status: () => current.current,

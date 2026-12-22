@@ -1,6 +1,6 @@
 import { tr } from "../lib/i18n";
 import { newId, openDockTab } from "../state/store";
-import type { ContextInfo, KObject, ResourceRef } from "../api/types";
+import type { ContextInfo, KObject, ResourceRef, WorkloadRef } from "../api/types";
 
 export function openPodShell(ctx: string, pod: KObject, container?: string) {
   const c = container ?? pod.spec?.containers?.[0]?.name;
@@ -34,4 +34,22 @@ export function openEditor(ctx: string, ref: ResourceRef, o: KObject) {
 
 export function openCreate(ctx: string, initial?: string) {
   openDockTab({ id: newId(), kind: "create", title: tr("novo recurso", "new resource"), ctx, initial });
+}
+
+const names = (pod: any): string[] => [...(pod?.initContainers ?? []), ...(pod?.containers ?? [])].map((c: any) => c.name);
+
+/** Kinds whose pods can be read together. */
+export const LOG_KINDS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job"];
+
+export function openWorkloadLogs(ctx: string, w: WorkloadRef, containers: string[] = []) {
+  openDockTab({ id: newId(), kind: "logs", title: `logs · ${w.name}`, ctx, namespace: w.namespace, pod: "", containers, container: "", workload: w });
+}
+
+export function openWorkloadLogsOf(ctx: string, kind: string, o: KObject) {
+  openWorkloadLogs(ctx, { namespace: o.metadata.namespace!, kind, name: o.metadata.name }, names(o.spec?.template?.spec));
+}
+
+export function openFiles(ctx: string, pod: KObject, container?: string) {
+  const containers: string[] = (pod.spec?.containers ?? []).map((c: any) => c.name);
+  openDockTab({ id: newId(), kind: "files", title: tr(`arquivos · ${pod.metadata.name}`, `files · ${pod.metadata.name}`), ctx, namespace: pod.metadata.namespace!, pod: pod.metadata.name, containers, container: container ?? containers[0] });
 }

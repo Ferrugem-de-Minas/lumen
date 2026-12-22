@@ -3,22 +3,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { Download, Pause, Play, Search, Trash2, WrapText } from "lucide-react";
 import { api, logsChannel } from "../../api";
-import { errMessage } from "../../api/gateway";
+import { errCode, errMessage } from "../../api/gateway";
 import { getState, toast, type DockTab } from "../../state/store";
-import { IconButton } from "../../components/ui";
+import { ANSI, containerRun } from "../../lib/logs";
+import { Button, IconButton } from "../../components/ui";
+import { RESOURCES } from "../resources/catalog";
+import { ownerOf } from "../../services/owners";
+import { openWorkloadLogs } from "../../services/dock";
+import type { KObject, WorkloadRef } from "../../api/types";
+import { LogBody } from "./LogBody";
 
 type LogsTab = Extract<DockTab, { kind: "logs" }>;
 const MAX_LINES = 50_000;
-const LINE_H = 18;
-
-// Cores ANSI básicas: remove os códigos e marca níveis de log comuns.
-const ANSI = /\x1b\[[0-9;]*m/g;
-function level(line: string): string {
-  if (/\b(ERROR|ERR|FATAL|PANIC|error|fatal)\b/.test(line)) return "lv-err";
-  if (/\b(WARN|WARNING|warn)\b/.test(line)) return "lv-warn";
-  if (/\b(DEBUG|TRACE|debug)\b/.test(line)) return "lv-dbg";
-  return "";
-}
+const LOOK_MS = 3000;
 
 export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
   const [container, setContainer] = useState(tab.container);
@@ -30,22 +27,23 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
   const [lines, setLines] = useState<string[]>([]);
   const [state, setState] = useState<"loading" | "streaming" | "done" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  /** The pod is gone. `owner` is what created it, when it still exists. */
+  const [gone, setGone] = useState<{ owner: WorkloadRef | null } | null>(null);
   const buf = useRef<string[]>([]);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [height, setHeight] = useState(300);
-  const stick = useRef(true);
   const tail = getState().settings?.logTailLines ?? 500;
 
   useEffect(() => {
     let id: string | null = null;
     let off: (() => void) | null = null;
     let cancelled = false;
+    let timer = 0;
+    let raf = 0;
+    let owner: Promise<WorkloadRef | null> = Promise.resolve(null);
     buf.current = [];
     setLines([]);
     setState("loading");
     setError(null);
-    let raf = 0;
+    setGone(null);
     const push = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
@@ -54,29 +52,74 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
         setLines([...buf.current]);
       });
     };
-    api
-      .logsStart(tab.ctx, tab.namespace, tab.pod, { container, tailLines: tail, previous, timestamps, follow: true })
-      .then((lid) => {
-        if (cancelled) return api.logsStop(lid);
-        id = lid;
-        setState("streaming");
-        off = logsChannel.on(lid, (m) => {
-          if (m.lines.length) {
-            buf.current.push(...m.lines.map((l) => l.replace(ANSI, "")));
-            push();
-          }
-          if (m.done) {
+    const look = () => api.get(tab.ctx, RESOURCES.pods.ref, tab.namespace, tab.pod);
+    let last: { uid: string; restarts: number } | null = null;
+    const remember = (p: KObject) => {
+      const run = containerRun(p, container);
+      last = { uid: p.metadata.uid, restarts: run?.restarts ?? -1 };
+      owner = ownerOf(tab.ctx, p).catch(() => null);
+    };
+
+    const start = (since: number | null) =>
+      api
+        .logsStart(tab.ctx, tab.namespace, tab.pod, { container, tailLines: since == null ? tail : null, sinceSeconds: since, previous, timestamps, follow: true })
+        .then((lid) => {
+          if (cancelled) return api.logsStop(lid);
+          id = lid;
+          setState("streaming");
+          setError(null);
+          off = logsChannel.on(lid, (m) => {
+            if (m.lines.length) {
+              buf.current.push(...m.lines.map((l) => l.replace(ANSI, "")));
+              push();
+            }
+            if (!m.done) return;
+            off?.();
+            id = null;
             setState(m.error ? "error" : "done");
             if (m.error) setError(m.error);
-          }
+            if (!previous) again(Date.now());
+          });
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          setState("error");
+          setError(errMessage(e));
+          if (!previous) again(Date.now());
         });
-      })
-      .catch((e) => {
-        setState("error");
-        setError(errMessage(e));
-      });
+
+    /** The stream ended: continues when the container restarts, when a pod with the same name comes back, or when only the connection dropped. */
+    const again = (ended: number) => {
+      timer = window.setTimeout(async () => {
+        try {
+          const p = await look();
+          if (cancelled) return;
+          setGone(null);
+          const run = containerRun(p, container);
+          const fresh = !last || last.uid !== p.metadata.uid || (run && run.restarts !== last.restarts);
+          if (!run || (!fresh && !run.running)) return again(ended);
+          const since = fresh ? null : Math.max(1, Math.ceil((Date.now() - ended) / 1000));
+          remember(p);
+          buf.current.push(fresh ? tr("── nova execução do container ──", "── new run of the container ──") : tr("── reconectado ──", "── reconnected ──"));
+          start(since);
+        } catch (e) {
+          if (cancelled) return;
+          if (errCode(e) === "not_found") {
+            const o = await owner;
+            if (cancelled) return;
+            setError(null);
+            setGone({ owner: o });
+          }
+          again(ended);
+        }
+      }, LOOK_MS);
+    };
+
+    look().then((p) => !cancelled && remember(p)).catch(() => {});
+    start(null);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       off?.();
       if (id) api.logsStop(id);
       if (raf) cancelAnimationFrame(raf);
@@ -84,34 +127,9 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
   }, [tab.ctx, tab.namespace, tab.pod, container, previous, timestamps, tail]);
 
   const shown = useMemo(() => {
-    if (!query) return lines;
     const q = query.toLowerCase();
-    return lines.filter((l) => l.toLowerCase().includes(q));
+    return (q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines).map((text) => ({ text }));
   }, [lines, query]);
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setHeight(el.clientHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (el && follow && stick.current && visible) el.scrollTop = el.scrollHeight;
-  }, [shown, follow, visible]);
-
-  const onScroll = () => {
-    const el = scroller.current!;
-    setScrollTop(el.scrollTop);
-    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < LINE_H * 2;
-  };
-
-  // Janela visível (sem quebra de linha dá para virtualizar com altura fixa).
-  const start = wrap ? 0 : Math.max(0, Math.floor(scrollTop / LINE_H) - 20);
-  const end = wrap ? shown.length : Math.min(shown.length, start + Math.ceil(height / LINE_H) + 40);
-  const slice = wrap ? shown.slice(-5000) : shown.slice(start, end);
 
   const download = async () => {
     const path = await save({ defaultPath: `${tab.pod}-${container}.log` });
@@ -122,19 +140,6 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
     } catch (e) {
       toast("bad", tr("Não consegui salvar o log", "Couldn't save the log"), errMessage(e));
     }
-  };
-
-  const hl = (l: string) => {
-    if (!query) return l;
-    const i = l.toLowerCase().indexOf(query.toLowerCase());
-    if (i < 0) return l;
-    return (
-      <>
-        {l.slice(0, i)}
-        <mark>{l.slice(i, i + query.length)}</mark>
-        {l.slice(i + query.length)}
-      </>
-    );
   };
 
   return (
@@ -157,28 +162,23 @@ export function LogsView({ tab, visible }: { tab: LogsTab; visible: boolean }) {
         <div className="spacer" />
         <span className={`stream-dot ${state}`} title={state} />
         <span className="dim small">{lines.length.toLocaleString(locale)}{tr(" linhas", " lines")}</span>
-        <IconButton title={follow ? tr("Pausar rolagem", "Pause scrolling") : tr("Seguir o fim", "Follow the end")} onClick={() => { setFollow(!follow); stick.current = true; }} active={follow}>
+        <IconButton title={follow ? tr("Pausar rolagem", "Pause scrolling") : tr("Seguir o fim", "Follow the end")} onClick={() => setFollow(!follow)} active={follow}>
           {follow ? <Pause size={14} /> : <Play size={14} />}
         </IconButton>
         <IconButton title={tr("Quebrar linhas", "Wrap lines")} onClick={() => setWrap(!wrap)} active={wrap}><WrapText size={14} /></IconButton>
         <IconButton title={tr("Limpar", "Clear")} onClick={() => { buf.current = []; setLines([]); }}><Trash2 size={14} /></IconButton>
         <IconButton title={tr("Baixar log completo", "Download full log")} onClick={download}><Download size={14} /></IconButton>
       </div>
-      <div className={`logs-body ${wrap ? "wrap" : ""}`} ref={scroller} onScroll={onScroll}>
+      {gone && (
+        <div className="banner info logs-banner">
+          <span>{tr("Este pod não existe mais.", "This pod no longer exists.")}</span>
+          {gone.owner && <Button size="sm" onClick={() => openWorkloadLogs(tab.ctx, gone.owner!, tab.containers)}>{tr(`Seguir os logs de ${gone.owner.kind} ${gone.owner.name}`, `Follow the logs of ${gone.owner.kind} ${gone.owner.name}`)}</Button>}
+        </div>
+      )}
+      <LogBody lines={shown} query={query} wrap={wrap} follow={follow} visible={visible}>
         {error && <div className="logs-error">{error}</div>}
         {state === "loading" && <div className="dim pad">{tr("carregando logs…", "loading logs…")}</div>}
-        {wrap ? (
-          slice.map((l, i) => <div key={i} className={`ll ${level(l)}`}>{hl(l)}</div>)
-        ) : (
-          <div style={{ height: shown.length * LINE_H, position: "relative" }}>
-            <div style={{ position: "absolute", top: start * LINE_H, left: 0, right: 0 }}>
-              {slice.map((l, i) => (
-                <div key={start + i} className={`ll ${level(l)}`} style={{ height: LINE_H }}>{hl(l)}</div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      </LogBody>
     </div>
   );
 }

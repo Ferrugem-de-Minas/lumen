@@ -9,6 +9,7 @@ pub mod mcp;
 pub mod state;
 mod tray;
 pub mod updater;
+mod windows;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 use commands::events::{SystemBrowser, TauriEvents};
-use commands::{app, clusters, forwards, helm, resources, settings, sso, streams, terminals};
+use commands::{app, clusters, files, forwards, helm, resources, settings, sso, streams, terminals};
 use state::AppState;
 
 pub fn run() {
@@ -49,7 +50,7 @@ pub fn run() {
             tray::start(&handle);
             Ok(())
         })
-        .on_window_event(tray::on_window_event)
+        .on_window_event(windows::on_window_event)
         .invoke_handler(tauri::generate_handler![
             settings::settings_get,
             settings::settings_save,
@@ -64,6 +65,8 @@ pub fn run() {
             clusters::cluster_overview,
             clusters::metrics_nodes,
             clusters::metrics_pods,
+            clusters::metrics_history,
+            clusters::metrics_check,
             resources::res_list,
             resources::res_get,
             resources::res_yaml,
@@ -81,6 +84,17 @@ pub fn run() {
             streams::logs_start,
             streams::logs_stop,
             streams::logs_save,
+            streams::workload_logs_start,
+            streams::workload_logs_fetch,
+            streams::workload_logs_save,
+            files::files_list,
+            files::files_add_helper,
+            files::files_download,
+            files::files_upload,
+            files::files_cancel,
+            windows::window_open,
+            windows::window_list,
+            windows::window_close,
             terminals::term_pod,
             terminals::term_node,
             terminals::term_local,

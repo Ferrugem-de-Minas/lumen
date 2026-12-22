@@ -1,10 +1,10 @@
 import { tr } from "../../lib/i18n";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Ban, BellOff, BellRing, CirclePlay, FileCode2, Network, Pause, RotateCcw, ScrollText, SquareTerminal, Trash2, Waves } from "lucide-react";
+import { ArrowUpDown, Ban, BellOff, BellRing, CirclePlay, FileCode2, Folder, Network, Pause, RotateCcw, ScrollText, SquareTerminal, Trash2, Waves } from "lucide-react";
 import { api } from "../../api";
 import { errMessage } from "../../api/gateway";
 import { handleError } from "../../services/sso";
-import { openEditor, openLogs, openNodeShell, openPodShell } from "../../services/dock";
+import { LOG_KINDS, openEditor, openFiles, openLogs, openNodeShell, openPodShell, openWorkloadLogsOf } from "../../services/dock";
 import { startForward } from "../../services/forwards";
 import { setState, toast } from "../../state/store";
 import type { KObject, ResourceRef } from "../../api/types";
@@ -24,10 +24,12 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
   const name = o.metadata.name;
   const out: ObjAction[] = [];
   const s = 14;
+  if (LOG_KINDS.includes(ref.kind)) out.push({ id: "logs", label: "Logs", icon: <ScrollText size={s} />, run: () => openWorkloadLogsOf(ctx, ref.kind, o) });
   switch (ref.kind) {
     case "Pod":
       out.push({ id: "logs", label: "Logs", icon: <ScrollText size={s} />, run: () => openLogs(ctx, o) });
       out.push({ id: "shell", label: "Shell", icon: <SquareTerminal size={s} />, run: () => openPodShell(ctx, o) });
+      out.push({ id: "files", label: tr("Arquivos", "Files"), icon: <Folder size={s} />, run: () => openFiles(ctx, o) });
       break;
     case "Deployment":
     case "StatefulSet":
@@ -120,7 +122,29 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
       setState((st) => (st.detail?.name === name ? { detail: null } : {}));
     }, { danger: true, confirmLabel: tr("Excluir", "Delete") }),
   });
+  if (ref.kind === "Pod")
+    out.push({
+      id: "force-delete", label: tr("Forçar exclusão", "Force delete"), icon: <Trash2 size={s} />, danger: true,
+      run: () => confirm(tr(`Forçar a exclusão do pod ${name}?`, `Force delete the pod ${name}?`), tr("O pod sai do cluster na hora, sem esperar os containers terminarem. Se o nó estiver fora do ar, eles podem continuar rodando nele. Use só em pods presos em Terminating.", "The pod leaves the cluster right away, without waiting for its containers to finish. If the node is down, they may keep running on it. Use it only for pods stuck in Terminating."), async () => {
+        await api.remove(ctx, ref, o.metadata.namespace, name, true);
+        toast("ok", tr(`Pod ${name} excluído`, `Pod ${name} deleted`));
+        setState((st) => (st.detail?.name === name ? { detail: null } : {}));
+      }, { danger: true, confirmLabel: tr("Forçar exclusão", "Force delete") }),
+    });
   return out;
+}
+
+export async function restartMany(ctx: string, ref: ResourceRef, items: KObject[]) {
+  let ok = 0;
+  for (const o of items) {
+    try {
+      await api.restart(ctx, ref, o.metadata.namespace!, o.metadata.name);
+      ok++;
+    } catch (e) {
+      toast("bad", tr(`Não consegui reiniciar ${o.metadata.name}`, `Couldn't restart ${o.metadata.name}`), errMessage(e));
+    }
+  }
+  toast(ok < items.length ? "warn" : "ok", tr(`${ok} de ${items.length} reiniciados`, `${ok} of ${items.length} restarted`));
 }
 
 export async function deleteMany(ctx: string, ref: ResourceRef, items: KObject[]) {

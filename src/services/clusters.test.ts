@@ -4,6 +4,7 @@ import type { ClusterStatus } from "../api/types";
 // Each connect answers only when the test says so, to look at the status while it waits.
 const pending = vi.hoisted(() => [] as ((v: unknown) => void)[]);
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () => ({ label: "main", listen: async () => () => {} }) }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, a: any) => {
     if (cmd === "cluster_connect") return new Promise((r) => pending.push(() => r({ id: a.id, status: "connected", version: "v1", platform: null, message: null, defaultNamespace: "default" })));

@@ -15,6 +15,7 @@ vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: class {} }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: async () => {} }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: async () => null, save: async () => null }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () => ({ label: "main", listen: async () => () => {} }) }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (cmd: string, a: any) => {
     db.calls.push([cmd, a]);
@@ -43,6 +44,13 @@ vi.mock("@tauri-apps/api/core", () => ({
         const r = { kind: "ConfigMap", name: "x", namespace: "dev", ok: !a.yaml.includes("bad"), message: "nope" };
         return a.dryRun ? [{ ...r, doc: a.yaml, before: "data:\n  a: 1\n", after: a.yaml }] : [r];
       }
+      case "workload_logs_fetch": return "web-1/app one\nweb-2/app two\nweb-1/app three\n";
+      case "files_list":
+        if (a.target.container === "slim" && !a.target.helper) throw { code: "no_shell", message: "no shell" };
+        return { path: a.target.path, entries: [{ name: "app.log", kind: "file", size: 12, modified: 0, mode: "rw-r--r--", owner: "root:root", link: null }] };
+      case "files_add_helper": return "lumen-files-1";
+      case "metrics_check": return 1;
+      case "metrics_history": return [{ name: "web-1", samples: [{ t: 0, cpu: 0.1, memory: 1024 ** 2 }, { t: 60_000, cpu: 0.3, memory: 3 * 1024 ** 2 }] }];
       case "helm_manifest": return `kind: Secret\ndata:\n  key: ${a.revision === 1 ? "b2xk" : "bmV3"}\n  same: eHl6\n---\nkind: Deployment\nreplicas: ${a.revision ?? 2}\n`;
       case "helm_history": return [{ revision: 1, chart: "web-0.9.0", description: "Install" }, { revision: 2, chart: "web-1.0.0", description: "Upgrade" }];
       case "app_info": return { version: "1", configDir: "/c", kubeconfigFiles: [] };
@@ -64,7 +72,7 @@ const go = (name: string, args: any = {}, call = testCall()) => run(handlers, na
 
 beforeEach(async () => {
   db.calls = [];
-  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true, hiddenColumns: {} };
+  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true, hiddenColumns: {}, contextSsh: {}, promptLogin: [], contextMetrics: {}, debugImage: "busybox" };
   db.objects = {
     "Deployment/dev/web": { kind: "Deployment", metadata: { name: "web", namespace: "dev", uid: "u", resourceVersion: "1" }, spec: { replicas: 2, image: "web:1" } },
     "Secret/dev/db": { kind: "Secret", metadata: { name: "db", namespace: "dev", uid: "s", resourceVersion: "1" }, data: { password: btoa("hunter22"), user: btoa("ana") } },
@@ -75,9 +83,9 @@ beforeEach(async () => {
 
 it("toda ferramenta descrita existe, e todo comando do app tem ferramenta", () => {
   expect(Object.keys(handlers).sort()).toEqual(tools.map((t) => t.name).sort());
-  const sources = Object.values(import.meta.glob("./{cluster,helm,resources,settings,terminals}.ts", { query: "?raw", import: "default", eager: true })).join("\n");
+  const sources = Object.values(import.meta.glob("./{cluster,files,helm,resources,settings,terminals}.ts", { query: "?raw", import: "default", eager: true })).join("\n");
   // O resto passa pelas ações das telas, ou é trabalho interno do terminal e das tabelas ao vivo.
-  const elsewhere = ["settingsSave", "connect", "disconnect", "namespaces", "watchStart", "watchStop", "termNode", "termLocal", "termWrite", "termResize", "pfStart", "pfStop", "ssoLogin", "contexts"];
+  const elsewhere = ["workloadLogsStart", "filesDownload", "filesUpload", "settingsSave", "connect", "disconnect", "namespaces", "watchStart", "watchStop", "termNode", "termLocal", "termWrite", "termResize", "pfStart", "pfStop", "ssoLogin", "contexts"];
   expect(Object.keys(api).filter((m) => !new RegExp(`api\\.${m}\\b`).test(sources) && !elsewhere.includes(m))).toEqual([]);
 });
 
@@ -235,4 +243,50 @@ it("monitor de pods: escolhe pelo terminal, mostra o painel e volta com desfazer
   expect(await go("view_pod_monitor", { minutes: 5 })).toContain("last 5 min (2 samples): cpu min 100m avg 200m max 300m, memory min 100.0 MiB avg 200.0 MiB max 300.0 MiB");
   await go("undo");
   expect(db.settings.watchedPods).toEqual({});
+});
+
+it("reads the logs of every pod of a workload", async () => {
+  expect(await go("view_logs", { namespace: "dev", kind: "deploy", name: "web", lines: 2 })).toBe("web-2/app two\nweb-1/app three");
+  await expect(go("view_logs", { namespace: "dev", kind: "svc", name: "web" })).rejects.toThrow("must be one of");
+  await expect(go("view_logs", { namespace: "dev" })).rejects.toThrow('missing "pod"');
+});
+
+it("restarts several workloads after one confirmation, and only if all exist", async () => {
+  db.objects["Deployment/dev/api"] = { kind: "Deployment", metadata: { name: "api", namespace: "dev", uid: "a" }, spec: {} };
+  const call = testCall();
+  await go("restart_rollout", { kind: "deploy", namespace: "dev", names: ["web", "api"] }, call);
+  expect(call.asked).toHaveLength(1);
+  expect(db.calls.filter(([c]) => c === "res_restart").map(([, a]) => a.name)).toEqual(["web", "api"]);
+  await expect(go("restart_rollout", { kind: "deploy", namespace: "dev", names: ["web", "nope"] })).rejects.toThrow("not found");
+  expect(db.calls.filter(([c]) => c === "res_restart")).toHaveLength(2);
+});
+
+it("asks before adding a temporary container to see files", async () => {
+  db.objects["Pod/dev/p"] = { kind: "Pod", metadata: { name: "p", namespace: "dev", uid: "p1" }, spec: { containers: [{ name: "app" }, { name: "slim" }] } };
+  const free = testCall();
+  expect(await go("list_pod_files", { namespace: "dev", pod: "p", path: "/var" }, free)).toContain("-rw-r--r-- root:root 12");
+  expect(free.asked).toEqual([]);
+  await expect(go("list_pod_files", { namespace: "dev", pod: "p", container: "slim" }, testCall(() => null))).rejects.toThrow(DECLINED);
+  expect(db.calls.some(([c]) => c === "files_add_helper")).toBe(false);
+  await go("list_pod_files", { namespace: "dev", pod: "p", container: "slim" });
+  expect(db.calls.filter(([c]) => c === "files_add_helper")).toHaveLength(1);
+  await expect(go("copy_from_pod", { namespace: "dev", pod: "p", path: "/var/app.log", to: "x" })).rejects.toThrow("absolute");
+});
+
+it("sets the SSH server and the Prometheus, with the secret typed in the window", async () => {
+  const typed = await go("edit_cluster", { cluster: "prod", ssh_server: { server: "ops@bastion" }, prometheus: { url: "https://m.example.com", user: "u", type_password: true, headers: { "X-Scope-OrgID": "team" } } }, testCall(() => ({ value: "s3cret" })));
+  expect(db.settings.contextSsh.c1).toEqual({ host: "ops@bastion", port: null, identityFile: null });
+  expect(db.settings.contextMetrics.c1).toMatchObject({ url: "https://m.example.com", password: "s3cret" });
+  expect(typed).not.toContain("s3cret");
+  expect(typed).toContain("team");
+  // The password of one server never goes to another.
+  await go("edit_cluster", { cluster: "prod", prometheus: { url: "https://other.example.com" } });
+  expect(db.settings.contextMetrics.c1.password).toBeNull();
+  await go("edit_cluster", { cluster: "prod", ssh_server: { server: "" }, prometheus: { url: "" } });
+  expect([db.settings.contextSsh, db.settings.contextMetrics]).toEqual([{}, {}]);
+});
+
+it("sums up the usage history", async () => {
+  expect(await go("usage_history", { of: "workload", namespace: "dev", kind: "Deployment", name: "web" })).toContain("web-1: cpu avg 200m max 300m now 300m; memory avg 2.0 MiB max 3.0 MiB");
+  await expect(go("usage_history", { of: "node" })).rejects.toThrow('missing "name"');
 });

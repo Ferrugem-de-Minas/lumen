@@ -1,3 +1,4 @@
+import { isMainWindow } from "../lib/window";
 import { tr } from "../lib/i18n";
 import { alertText, entriesOf, entryKey, WATCH_KINDS, type PodAlert, type WatchEntry, type WatchKind } from "../lib/monitor";
 import { contextLabel, getState, setState, toast, type MonitorAlert, type MonitorNs } from "../state/store";
@@ -87,6 +88,8 @@ export function pushAlerts(ctx: string, alerts: PodAlert[]) {
     alerts: [...[...items].reverse(), ...s.alerts].slice(0, MAX_ALERTS),
     unseenAlerts: looking || !problems ? s.unseenAlerts : { ...s.unseenAlerts, [ctx]: (s.unseenAlerts[ctx] ?? 0) + problems },
   }));
+  // One notice per alert, not one per window.
+  if (!isMainWindow()) return;
   const where = st.active === ctx ? "" : ` · ${contextLabel(st.contexts.find((c) => c.id === ctx))}`;
   if (items.length > MAX_TOASTS) {
     const bad = items.some((a) => a.tone === "bad");

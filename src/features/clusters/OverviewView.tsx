@@ -6,7 +6,10 @@ import { usePoll, useWatch } from "../../services/useWatch";
 import { RESOURCES } from "../resources/catalog";
 import { age, bytes, cores } from "../../lib/format";
 import { showDetail } from "../../services/navigation";
+import { UsageHistory } from "../metrics/UsageHistory";
 import { Badge, Empty, Meter, Spinner } from "../../components/ui";
+
+const CLUSTER = { type: "cluster" } as const;
 
 export function OverviewView() {
   const ctx = useStore((s) => s.active)!;
@@ -65,6 +68,7 @@ export function OverviewView() {
           )}
         </>
       )}
+      <UsageHistory ctx={ctx} target={CLUSTER} offer />
       <div className="card">
         <h3><AlertTriangle size={15} />{tr(" Alertas recentes", " Recent warnings")}</h3>
         {events.loading && <Spinner small />}

@@ -1,12 +1,14 @@
 //! Clusters pelo kube-rs.
 
 mod exec;
+mod files;
 mod logs;
 mod metrics;
 mod port_forward;
 mod resources;
 mod rows;
 mod watch;
+mod workload_logs;
 mod workloads;
 
 use std::collections::BTreeMap;
@@ -21,21 +23,22 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::kubeconfig;
-use crate::application::ports::{ClusterApi, ClusterConnector, Connection, EventSink, ForwardCounters, PodShell, ServerVersion, Shell};
+use crate::application::ports::{Access, ClusterApi, ClusterConnector, Connection, EventSink, ForwardCounters, PodShell, ServerVersion, Shell};
+use crate::domain::files::{FileTarget, Listing};
 use crate::domain::forward::ForwardTarget;
 use crate::domain::metrics::{Overview, Usage};
 use crate::domain::resource::{ApplyResult, DiscoveredResource, DrainReport, ResourceRef};
 use crate::domain::settings::Settings;
-use crate::domain::stream::LogOptions;
+use crate::domain::stream::{LogOptions, WorkloadRef};
 use crate::domain::{AppError, AppResult};
 
 pub struct KubeConnector;
 
 #[async_trait]
 impl ClusterConnector for KubeConnector {
-    async fn connect(&self, settings: &Settings, id: &str, token_file: Option<&Path>) -> AppResult<Connection> {
+    async fn connect(&self, settings: &Settings, id: &str, access: &Access) -> AppResult<Connection> {
         let (kc, info) = kubeconfig::find_context(settings, id)?;
-        let kc = kubeconfig::single_context(&kc, &info.name, token_file)?;
+        let kc = kubeconfig::single_context(&kc, &info.name, access)?;
         let opts = KubeConfigOptions { context: Some(info.name.clone()), ..Default::default() };
         let mut cfg = Config::from_custom_kubeconfig(kc, &opts)
             .await
@@ -127,6 +130,35 @@ impl ClusterApi for KubeCluster {
     }
     async fn fetch_logs(&self, ns: &str, pod: &str, opts: LogOptions) -> AppResult<String> {
         logs::fetch_all(self.client(), ns, pod, opts).await
+    }
+
+    async fn follow_workload_logs(&self, id: &str, w: &WorkloadRef, opts: &LogOptions, events: &dyn EventSink) {
+        workload_logs::follow(self.client(), id, w, opts, events).await
+    }
+    async fn fetch_workload_logs(&self, w: &WorkloadRef, opts: LogOptions) -> AppResult<String> {
+        workload_logs::fetch_all(self.client(), w, opts).await
+    }
+
+    async fn list_files(&self, t: &FileTarget) -> AppResult<Listing> {
+        files::list(self.client(), t).await
+    }
+    async fn add_file_helper(&self, t: &FileTarget, image: &str) -> AppResult<String> {
+        files::add_helper(self.client(), t, image).await
+    }
+    async fn download(&self, t: &FileTarget, local: &Path, dir: bool, progress: &(dyn Fn(u64) + Send + Sync)) -> AppResult<u64> {
+        files::download(self.client(), t, local, dir, progress).await
+    }
+    async fn upload(&self, t: &FileTarget, local: &Path, progress: &(dyn Fn(u64) + Send + Sync)) -> AppResult<u64> {
+        files::upload(self.client(), t, local, progress).await
+    }
+
+    async fn service_get(&self, service: &str, path: &str, params: &[(&str, String)]) -> AppResult<Value> {
+        let (ns, name) = service.split_once('/').unwrap_or(("default", service));
+        // "nome:porta" ou "https:nome:porta", como o servidor da API espera.
+        let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(params).finish();
+        let uri = format!("/api/v1/namespaces/{ns}/services/{name}/proxy/{path}?{query}");
+        let req = http::Request::get(uri).body(vec![]).map_err(|e| AppError::msg(e.to_string()))?;
+        Ok(self.client.request(req).await?)
     }
 
     fn pod_shell(&self, shell: PodShell) -> Box<dyn Shell> {

@@ -1,6 +1,6 @@
 import { locale, tr } from "../../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BellRing, CircleHelp, Columns3, ListChecks, Lock, MoreHorizontal, Search, ShieldAlert, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BellRing, CircleHelp, Columns3, ListChecks, RotateCcw, Lock, MoreHorizontal, Search, ShieldAlert, Trash2, X } from "lucide-react";
 import { toast, useStore } from "../../state/store";
 import { useWatch, usePoll } from "../../services/useWatch";
 import { api } from "../../api";
@@ -8,7 +8,7 @@ import type { Column, ResourceDef, RowCtx } from "./catalog";
 import type { KObject } from "../../api/types";
 import { showDetail } from "../../services/navigation";
 import { handleError, ssoLoginForActive } from "../../services/sso";
-import { actionsFor, deleteMany } from "./objectActions";
+import { actionsFor, deleteMany, restartMany } from "./objectActions";
 import { confirm } from "../../services/confirm";
 import { changeWatch, entryFor } from "../../services/monitor";
 import { Button, Empty, IconButton, Spinner } from "../../components/ui";
@@ -201,6 +201,11 @@ export function ResourceView({ def }: { def: ResourceDef }) {
                 }
               }}>
                 {tr("Monitorar", "Monitor")}
+              </Button>
+            )}
+            {["Deployment", "StatefulSet", "DaemonSet"].includes(def.ref.kind) && (
+              <Button size="sm" icon={<RotateCcw size={13} />} onClick={() => confirm(tr(`Reiniciar ${selectedItems.length} ${def.title.toLowerCase()}?`, `Restart ${selectedItems.length} ${def.title.toLowerCase()}?`), <>{tr("Os pods são recriados aos poucos:", "The pods are recreated gradually:")} {selectedItems.map((o) => o.metadata.name).join(", ")}</>, async () => { await restartMany(ctx, def.ref, selectedItems); clearChecked(); }, { confirmLabel: tr("Reiniciar", "Restart") })}>
+                {tr("Reiniciar rollout", "Restart rollout")}
               </Button>
             )}
             <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => confirm(tr(`Excluir ${selectedItems.length} ${def.title.toLowerCase()}?`, `Delete ${selectedItems.length} ${def.title.toLowerCase()}?`), tr("Isso não pode ser desfeito.", "This can't be undone."), async () => { await deleteMany(ctx, def.ref, selectedItems); clearChecked(); }, { danger: true, confirmLabel: tr("Excluir", "Delete") })}>

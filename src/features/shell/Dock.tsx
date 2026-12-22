@@ -1,12 +1,14 @@
 import { tr } from "../../lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, FileCode2, Plus, ScrollText, SquareTerminal, X } from "lucide-react";
+import { ChevronDown, ChevronUp, FileCode2, Folder, Plus, ScrollText, SquareTerminal, X } from "lucide-react";
 import { api } from "../../api";
 import { errMessage } from "../../api/gateway";
 import { closeDockTab, getState, setState, toast, useStore, type DockTab } from "../../state/store";
 import { openLocalTerminal } from "../../services/dock";
 import { TerminalView } from "../terminal/Terminal";
 import { LogsView } from "../logs/LogsView";
+import { WorkloadLogsView } from "../logs/WorkloadLogsView";
+import { FilesView } from "../files/FilesView";
 import { YamlEditor } from "../../components/YamlEditor";
 import { Button, IconButton } from "../../components/ui";
 
@@ -45,7 +47,7 @@ export function Dock() {
             onClick={() => setState((s) => ({ dock: { ...s.dock, active: t.id, open: true } }))}
             onAuxClick={(e) => e.button === 1 && closeDockTab(t.id)}
           >
-            {t.kind === "terminal" ? <SquareTerminal size={13} /> : t.kind === "logs" ? <ScrollText size={13} /> : <FileCode2 size={13} />}
+            {t.kind === "terminal" ? <SquareTerminal size={13} /> : t.kind === "logs" ? <ScrollText size={13} /> : t.kind === "files" ? <Folder size={13} /> : <FileCode2 size={13} />}
             <span className="dock-tab-title">{t.title}</span>
             <button className="dock-x" title={tr("Fechar aba", "Close tab")} onClick={(e) => { e.stopPropagation(); closeDockTab(t.id); }}><X size={12} /></button>
           </div>
@@ -70,7 +72,9 @@ function DockPane({ tab, visible }: { tab: DockTab; visible: boolean }) {
     case "terminal":
       return <TerminalView tab={tab} visible={visible} />;
     case "logs":
-      return <LogsView tab={tab} visible={visible} />;
+      return tab.workload ? <WorkloadLogsView tab={tab} visible={visible} /> : <LogsView tab={tab} visible={visible} />;
+    case "files":
+      return <FilesView tab={tab} />;
     case "edit":
       return <EditPane tab={tab} />;
     case "create":

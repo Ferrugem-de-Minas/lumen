@@ -1,5 +1,7 @@
 //! "Navegador" de teste: preenche o formulário de login do Keycloak.
 use lumen_lib::application::ports::{BrowserOpener, EventSink};
+use lumen_lib::domain::files::TransferMsg;
+use lumen_lib::domain::prompt::PromptMsg;
 use lumen_lib::domain::sso::SsoStatus;
 use lumen_lib::domain::stream::{LogMsg, WatchMsg};
 use parking_lot::Mutex;
@@ -18,6 +20,8 @@ impl EventSink for Recorder {
     fn logs(&self, _: LogMsg) {}
     fn terminal_data(&self, _: &str, _: &[u8]) {}
     fn terminal_exit(&self, _: &str, _: Option<String>) {}
+    fn prompt(&self, _: PromptMsg) {}
+    fn transfer(&self, _: TransferMsg) {}
     fn sso(&self, status: SsoStatus) {
         self.sso.lock().push(status.logged_in);
     }

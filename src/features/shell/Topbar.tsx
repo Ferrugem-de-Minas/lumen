@@ -1,9 +1,12 @@
 import { tr } from "../../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Command, Layers, Plus, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
+import { AppWindow, Check, ChevronDown, Command, Layers, Plus, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
 import { contextLabel, setState, useStore } from "../../state/store";
 import { disconnectCluster, loadNamespaces, openCluster } from "../../services/clusters";
 import { openCreate, openLocalTerminal } from "../../services/dock";
+import { api } from "../../api";
+import { isMainWindow } from "../../lib/window";
+import { handleError } from "../../services/sso";
 import { NAV, RESOURCES } from "../resources/catalog";
 import { McpButton } from "../../mcp/McpPanel";
 import { Button, IconButton } from "../../components/ui";
@@ -49,7 +52,8 @@ export function Topbar() {
         </>
       )}
       <IconButton title={tr("Terminal local", "Local terminal")} onClick={() => openLocalTerminal(inCluster ? ctx ?? null : null)}><SquareTerminal size={15} /></IconButton>
-      <McpButton className="btn ghost sm" />
+      <IconButton title={tr("Nova janela", "New window")} onClick={() => api.windowOpen(inCluster ? active : null, inCluster && view !== "custom" ? view : null).catch((e) => handleError(e))}><AppWindow size={15} /></IconButton>
+      {isMainWindow() && <McpButton className="btn ghost sm" />}
       <button className="palette-hint" onClick={() => setState({ palette: true })} title={tr("Paleta de comandos", "Command palette")}>
         <Command size={12} /> K
       </button>

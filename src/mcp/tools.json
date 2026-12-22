@@ -63,7 +63,7 @@
   },
   {
     "name": "edit_cluster",
-    "description": "Changes how a cluster appears in Lumen and which SSO profile it uses. The kubeconfig is not changed.",
+    "description": "Changes how a cluster appears in Lumen and how to reach it: SSO profile, SSH server and the Prometheus with its history. The kubeconfig is not changed.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -86,6 +86,70 @@
         "sso_profile": {
           "type": "string",
           "description": "Id or name of the SSO profile; empty to use the login of the kubeconfig."
+        },
+        "login_asks_questions": {
+          "type": "boolean",
+          "description": "The login program of the kubeconfig (exec) asks for a password or MFA code. Lumen then shows its questions to the user in a window."
+        },
+        "ssh_server": {
+          "type": "object",
+          "description": "SSH server (bastion) the connection goes through, using the ssh of the computer, its ~/.ssh/config and keys. An empty server removes it.",
+          "properties": {
+            "server": {
+              "type": "string",
+              "description": "user@host, or a name from ~/.ssh/config."
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "key_file": {
+              "type": "string",
+              "description": "Absolute path of the private key."
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "additionalProperties": false
+        },
+        "prometheus": {
+          "type": "object",
+          "description": "Prometheus, Mimir, Thanos or Grafana Cloud with the CPU and memory history, for usage_history and the charts. Only the given fields change; an empty url removes it, and a new url clears the saved credentials.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Address, or a Service of the cluster as namespace/name:port."
+            },
+            "user": {
+              "type": "string"
+            },
+            "type_password": {
+              "type": "boolean",
+              "description": "The user types the password in the Lumen window."
+            },
+            "type_token": {
+              "type": "boolean",
+              "description": "The user types the bearer token in the Lumen window."
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Extra headers, such as X-Scope-OrgID. Replaces the current ones."
+            },
+            "label_filter": {
+              "type": "string",
+              "description": "Labels that pick this cluster in a shared server, such as cluster=\"prod\"."
+            },
+            "ca_file": {
+              "type": "string",
+              "description": "Absolute path of the CA certificate."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -698,7 +762,7 @@
   },
   {
     "name": "restart_rollout",
-    "description": "Recreates the pods of a Deployment, StatefulSet or DaemonSet gradually. The user confirms in the Lumen window.",
+    "description": "Recreates the pods of a Deployment, StatefulSet or DaemonSet gradually, or of several of them in a namespace. The user confirms in the Lumen window.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -714,12 +778,20 @@
         },
         "name": {
           "type": "string"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Several of the same kind, instead of name."
         }
       },
       "required": [
         "kind",
-        "namespace",
-        "name"
+        "namespace"
       ],
       "additionalProperties": false
     },
@@ -847,7 +919,7 @@
   },
   {
     "name": "view_logs",
-    "description": "Reads the logs of a pod.",
+    "description": "Reads the logs of a pod, or of all the pods of a workload.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -861,9 +933,17 @@
         "pod": {
           "type": "string"
         },
+        "kind": {
+          "type": "string",
+          "description": "With name, instead of pod: Deployment, StatefulSet, DaemonSet, ReplicaSet or Job. Reads every pod of it together, by time, each line starting with its pod and container."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the workload."
+        },
         "container": {
           "type": "string",
-          "description": "The first one by default."
+          "description": "The first one by default; all of them for a workload."
         },
         "lines": {
           "type": "integer",
@@ -888,8 +968,7 @@
         }
       },
       "required": [
-        "namespace",
-        "pod"
+        "namespace"
       ],
       "additionalProperties": false
     },
@@ -901,7 +980,7 @@
   },
   {
     "name": "save_logs",
-    "description": "Saves the whole log of a pod to a file. The user confirms in the Lumen window.",
+    "description": "Saves the whole log of a pod, or of the current pods of a workload, to a file. The user confirms in the Lumen window.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -914,6 +993,14 @@
         },
         "pod": {
           "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "With name, instead of pod: Deployment, StatefulSet, DaemonSet, ReplicaSet or Job. Reads every pod of it together, by time, each line starting with its pod and container."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the workload."
         },
         "container": {
           "type": "string"
@@ -931,7 +1018,6 @@
       },
       "required": [
         "namespace",
-        "pod",
         "path"
       ],
       "additionalProperties": false
@@ -944,7 +1030,46 @@
   },
   {
     "name": "open_logs",
-    "description": "Opens the live logs of a pod in the Lumen window.",
+    "description": "Opens the live logs of a pod, or of all the pods of a workload, in the Lumen window. New pods of the workload join on their own.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "With name, instead of pod: Deployment, StatefulSet, DaemonSet, ReplicaSet or Job. Reads every pod of it together, by time, each line starting with its pod and container."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the workload."
+        },
+        "container": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_pod_files",
+    "description": "Lists a folder inside a container. In containers without a shell, the user is asked to add a temporary container to the pod.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -959,7 +1084,12 @@
           "type": "string"
         },
         "container": {
-          "type": "string"
+          "type": "string",
+          "description": "The first one by default."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path; \"/\" by default."
         }
       },
       "required": [
@@ -972,6 +1102,237 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "copy_from_pod",
+    "description": "Copies a file or a whole folder from a container to this computer. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "description": "The first one by default."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute path in the container."
+        },
+        "to": {
+          "type": "string",
+          "description": "Absolute path on this computer, with the name of the file or of the new folder."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod",
+        "path",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "copy_to_pod",
+    "description": "Copies a file or a whole folder from this computer into a folder of a container. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "description": "The first one by default."
+        },
+        "from": {
+          "type": "string",
+          "description": "Absolute path on this computer."
+        },
+        "folder": {
+          "type": "string",
+          "description": "Absolute path of an existing folder in the container."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod",
+        "from",
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "open_files",
+    "description": "Opens the files of a container in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "pod": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "description": "The first one by default."
+        }
+      },
+      "required": [
+        "namespace",
+        "pod"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "usage_history",
+    "description": "Shows CPU and memory over time from the Prometheus of the cluster, set with edit_cluster.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "of": {
+          "type": "string",
+          "enum": [
+            "cluster",
+            "node",
+            "pod",
+            "workload"
+          ]
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Of the workload: Deployment, StatefulSet, DaemonSet, ReplicaSet or Job."
+        },
+        "name": {
+          "type": "string"
+        },
+        "hours": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 744,
+          "description": "How far back (1 by default)."
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 240,
+          "description": "Moments shown for each line (12 by default)."
+        }
+      },
+      "required": [
+        "of"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "open_window",
+    "description": "Opens another Lumen window, to see clusters or pages side by side. These tools keep controlling the main one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster to show; the catalog by default."
+        },
+        "page": {
+          "type": "string",
+          "description": "Page to show, as in open_page: overview, pods, deployments..."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_windows",
+    "description": "Lists the open Lumen windows.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "close_window",
+    "description": "Closes one of the other Lumen windows, with its terminals and logs. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window": {
+          "type": "string",
+          "description": "As shown by list_windows."
+        }
+      },
+      "required": [
+        "window"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
     }
   },
   {
@@ -1828,8 +2189,14 @@
           "description": "Columns hidden in the lists, like the column menu of the table: list (pods, deployments, nodes...) -> keys of the hidden columns, such as {\"pods\": [\"qos\", \"node\"]}. An empty array shows every column of that list; lists not given stay as they are. A wrong key returns the valid ones.",
           "additionalProperties": {
             "type": "array",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           }
+        },
+        "files_container_image": {
+          "type": "string",
+          "description": "Image of the temporary container that opens the files of pods without a shell."
         }
       },
       "additionalProperties": false

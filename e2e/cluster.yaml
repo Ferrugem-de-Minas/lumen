@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: demo}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: demo}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: app
+        image: docker.io/library/busybox:1.37
+        command: ["sh","-c","mkdir -p /data/sub; ln -s /data /link; echo oi > '/data/a b.txt'; i=0; while :; do i=$((i+1)); echo \"$HOSTNAME line $i\"; sleep 1; done"]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: distroless, namespace: demo}
+spec:
+  containers:
+  - name: pause
+    image: registry.k8s.io/pause:3.10
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: once, namespace: demo}
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers: [{name: j, image: "docker.io/library/busybox:1.37", command: ["sh","-c","echo job-done"]}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: prom, namespace: demo}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: prom}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects: [{kind: ServiceAccount, name: prom, namespace: demo}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: prom, namespace: demo}
+data:
+  prometheus.yml: |
+    global: {scrape_interval: 10s}
+    scrape_configs:
+    - job_name: cadvisor
+      scheme: https
+      metrics_path: /metrics/cadvisor
+      tls_config: {insecure_skip_verify: true}
+      authorization: {credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token}
+      kubernetes_sd_configs: [{role: node}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prom, namespace: demo}
+spec:
+  selector: {matchLabels: {app: prom}}
+  template:
+    metadata: {labels: {app: prom}}
+    spec:
+      serviceAccountName: prom
+      containers:
+      - name: prom
+        image: docker.io/prom/prometheus:v3.5.0
+        args: ["--config.file=/c/prometheus.yml"]
+        volumeMounts: [{name: c, mountPath: /c}]
+      volumes: [{name: c, configMap: {name: prom}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prom, namespace: demo}
+spec: {selector: {app: prom}, ports: [{port: 9090}]}

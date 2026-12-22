@@ -1,18 +1,19 @@
 import { tr } from "../../lib/i18n";
 import { useEffect, useState } from "react";
-import { Copy, Eye, EyeOff, Network, ScrollText, SquareTerminal, X } from "lucide-react";
+import { Copy, Eye, EyeOff, Folder, Network, ScrollText, SquareTerminal, X } from "lucide-react";
 import { api } from "../../api";
 import { errMessage } from "../../api/gateway";
 import { setState, toast, useStore } from "../../state/store";
 import { usePoll, useWatch } from "../../services/useWatch";
 import { actionsFor } from "./objectActions";
-import { openLogs, openPodShell } from "../../services/dock";
+import { LOG_KINDS, openFiles, openLogs, openPodShell } from "../../services/dock";
 import { showDetail } from "../../services/navigation";
 import { startForward } from "../../services/forwards";
 import { Labels, ContainerDots, RESOURCES } from "./catalog";
 import { age, bytes, cores, cpuCores, memBytes, shortTime } from "../../lib/format";
 import { conditionTone, nodeStatus, podStatus, workloadReady } from "../../lib/status";
 import { Badge, Button, Empty, IconButton, KV, Meter, Spinner, Tabs } from "../../components/ui";
+import { UsageHistory } from "../metrics/UsageHistory";
 import { YamlEditor } from "../../components/YamlEditor";
 import type { KObject, ResourceRef } from "../../api/types";
 
@@ -67,6 +68,7 @@ function Overview({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
   return (
     <div className="sections">
       <KindSection ctx={ctx} r={r} o={o} />
+      <ObjectHistory ctx={ctx} kind={r.kind} o={o} />
       <Section title={tr("Metadados", "Metadata")}>
         <KV k={tr("Criado", "Created")}>{shortTime(o.metadata.creationTimestamp)} <span className="dim">({age(o.metadata.creationTimestamp)})</span></KV>
         <KV k="UID"><span className="mono small">{o.metadata.uid}</span></KV>
@@ -100,6 +102,14 @@ function Overview({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
       ) : null}
     </div>
   );
+}
+
+function ObjectHistory({ ctx, kind, o }: { ctx: string; kind: string; o: KObject }) {
+  const { name, namespace = "" } = o.metadata;
+  if (kind === "Pod") return <UsageHistory ctx={ctx} target={{ type: "pod", namespace, name }} />;
+  if (kind === "Node") return <UsageHistory ctx={ctx} target={{ type: "node", name }} />;
+  if (LOG_KINDS.includes(kind)) return <UsageHistory ctx={ctx} target={{ type: "workload", namespace, kind, name }} />;
+  return null;
 }
 
 function OwnerLink({ ctx: _ctx, ns, kind, name }: { ctx: string; ns?: string; kind: string; name: string }) {
@@ -193,6 +203,7 @@ function PodSection({ ctx, o }: { ctx: string; o: KObject }) {
                 <div className="spacer" />
                 <IconButton title="Logs" onClick={() => openLogs(ctx, o, c.name)}><ScrollText size={14} /></IconButton>
                 {!c.init && <IconButton title="Shell" onClick={() => openPodShell(ctx, o, c.name)}><SquareTerminal size={14} /></IconButton>}
+                {!c.init && <IconButton title={tr("Arquivos", "Files")} onClick={() => openFiles(ctx, o, c.name)}><Folder size={14} /></IconButton>}
               </div>
               <div className="mono small dim clip">{c.image}</div>
               <div className="small">

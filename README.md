@@ -24,6 +24,11 @@ The interface follows the system language: Portuguese or English.
   `gke-gcloud-auth-plugin`, Azure kubelogin, and the legacy `auth-provider: oidc`.
   The app reads the PATH from the login shell (like Lens) and pauses reconnection after 3
   authentication failures, so a kubelogin doesn't keep opening tabs (Freelens logic).
+- **Login programs that ask questions** (password, MFA code): turn it on for the cluster and Lumen shows what the
+  program asks in a window. While nobody is looking, it never asks. Not available on Windows yet.
+- **SSH server (bastion)** for clusters without a public address, in the cluster settings. It uses the `ssh` of the
+  computer, with your `~/.ssh/config`, keys and agent, and reopens the tunnel when it drops. kubectl and Helm inside
+  Lumen go through it too.
 - **Resources**: Workloads, Configuration, Network, Storage, RBAC and **CRDs** (found
   through discovery), in tables with **real-time watch**, search by field, label, status and regex,
   quick status filters, a column menu to show or hide columns, sorting, bulk selection (Shift and Ctrl+click)
@@ -31,17 +36,26 @@ The interface follows the system language: Portuguese or English.
 - **Details** in a side panel: an overview for each type (pod, workload, node, service, configmap,
   secret with reveal/copy, cronjob, ingress), YAML and events.
 - **Actions**: edit YAML (with conflict detection through `resourceVersion`), create from YAML
-  (server-side apply, multiple documents), delete, scale, restart a rollout, trigger a CronJob,
+  (server-side apply, multiple documents), delete, force delete pods stuck in Terminating, scale, restart one or
+  several rollouts, trigger a CronJob,
   suspend/resume, cordon/uncordon, drain.
 - **Bottom dock** with tabs: streaming **logs** (filter, colored levels, previous run,
   full log download), **pod shell**, **node shell** (privileged pod with `nsenter`) and a
   **local terminal** already pointed at the cluster (`kubectl` uses the same SSO token).
+- **Logs of a whole workload**: every pod of a Deployment, StatefulSet, DaemonSet, ReplicaSet or Job in one list, by
+  time, with a color for each pod. New pods join on their own, so a redeploy doesn't interrupt the reading. The logs of
+  a single pod continue when its container restarts and, when the pod is gone, offer to follow the workload.
+- **Files of a container**: browse folders and copy files or whole folders in both directions, with progress. Images
+  without a shell (distroless) work through a temporary container, added only if you accept.
 - **Port-forward** for pods and services (the pod is chosen again on each connection, so it survives
   a rollout), with a list of active forwards.
 - **Helm**: releases (values, manifest, notes, history with rollback, uninstall, update
   values), repositories, chart search and installation.
 - **Metrics** through metrics-server: cluster overview (usage vs. requests/limits), CPU and
   memory per node and per pod.
+- **History from a Prometheus**: point the cluster to a Prometheus, Mimir, Thanos or Grafana Cloud address, or to a
+  Service inside the cluster, and see CPU and memory over the last hour to 7 days for the cluster, nodes, workloads and
+  pods. Supports password, token, extra headers (such as `X-Scope-OrgID`) and a label filter for shared servers.
 - **Pod monitor**: choose pods, Deployments, StatefulSets or DaemonSets (**Monitor** in the actions menu, or
   **Cluster → Pod monitor**) and see their status, restarts, CPU and memory against the limits in one dashboard,
   with interactive charts of CPU and memory over the last 5 minutes to 1 hour (hover to read every pod at a moment,
@@ -51,6 +65,7 @@ The interface follows the system language: Portuguese or English.
 - **System tray**: closing the window keeps Lumen running in the tray, like Slack or a VPN, so port-forwards and
   pod notifications keep going. Click the icon (or **Open Lumen** in its menu) to bring the window back, and
   **Quit** to close it for good. Turn it off in **Settings → General**.
+- **Several windows**: see clusters or pages side by side (the window button in the top bar, or the command palette).
 - **Command palette** (Ctrl/⌘+K), dark and light themes.
 
 ## SSO login with Keycloak
@@ -106,7 +121,7 @@ command. Then just ask: "find out why the checkout pods keep restarting".
 - It covers the whole app: clusters, kubeconfigs, resources, YAML, logs, terminals, port-forward, Helm, metrics, SSO
   profiles and preferences.
 - **Waits for your confirmation in the Lumen window:** changing or deleting resources, scaling, draining nodes, running
-  commands in pods, and installing, rolling back or removing Helm releases. It shows the cluster and what
+  commands in pods, copying files, and installing, rolling back or removing Helm releases. It shows the cluster and what
   changes: the lines that change in each resource, and what is deleted along with it.
 - **You type new Secret values and passwords in the app window**, never in the conversation.
 - **Undo** covers Lumen's own data (kubeconfigs, SSO profiles, preferences) and, in the cluster, edited resources,
@@ -166,6 +181,17 @@ lists/scales/restarts deployments, applies YAML, edits with resourceVersion, tri
 runs CRD discovery, receives a watch event, runs `kubectl` and `helm` with the temporary
 kubeconfig, waits for the token to expire and confirms the refresh, and finally logs out.
 
+**End to end with a real cluster**: `e2e/cluster.sh` starts k3s and an SSH bastion in Docker. The test follows the logs
+of a Deployment through a redeploy, copies files both ways (also in an image without a shell), connects through the
+bastion with a key and with a password, answers an MFA code and reads the history of a Prometheus.
+
+```bash
+./e2e/cluster.sh .e2e-cluster
+for part in files access history logs; do
+  PATH="$PWD/.e2e-cluster/bin:$PATH" cargo run --manifest-path src-tauri/Cargo.toml --example e2e_cluster -- .e2e-cluster $part
+done
+```
+
 ## Architecture
 
 The backend follows the *ports and adapters* (hexagonal) style, like Kestrel. There is a single rule: **dependencies
@@ -187,8 +213,8 @@ point inward**. The domain knows nothing about Tauri, the network, the disk or K
 | Folder | Role | Depends on |
 | --- | --- | --- |
 | `domain/` | Pure types and rules: contexts and kubelogin options, pause after login failures, when to renew an SSO session, quantities, resources, settings, `AppError`. All testable without I/O. | nothing |
-| `application/` | Use cases: `ClusterService` (one client per context, SSO token, login backoff), `ContextService` (kubeconfigs), `SsoService` (login, renewal, logout), `ProfileService` (SSO profiles and their contexts), `StreamService` (watches and logs), `TerminalService`, `ForwardService` and `HelmService`. `ports.rs` holds the traits that the infrastructure implements. | `domain` |
-| `infrastructure/` | Adapters: `kube/` (resources, workloads, metrics, watch, logs, exec, port-forward), `oidc/` (discovery, PKCE, localhost callback, JWKS), `kubeconfig.rs`, `persistence/` (settings and sessions), `helm_cli.rs`, `local_shell.rs`, `shell_env.rs`. | `domain`, `application::ports` |
+| `application/` | Use cases: `ClusterService` (one client per context, SSO token, login backoff), `ContextService` (kubeconfigs), `SsoService` (login, renewal, logout), `ProfileService` (SSO profiles and their contexts), `StreamService` (watches and logs), `TerminalService`, `ForwardService`, `HelmService`, `TunnelService` (SSH), `LoginService` and `PromptService` (logins that ask), `TransferService` (files) and `HistoryService` (Prometheus). `ports.rs` holds the traits that the infrastructure implements. | `domain` |
+| `infrastructure/` | Adapters: `kube/` (resources, workloads, metrics, watch, logs, exec, files, port-forward), `oidc/` (discovery, PKCE, localhost callback, JWKS), `kubeconfig.rs`, `persistence/` (settings and sessions), `helm_cli.rs`, `pty.rs`, `local_shell.rs`, `ssh_cli.rs`, `credential_plugin.rs`, `prometheus.rs`, `shell_env.rs`. | `domain`, `application::ports` |
 | `commands/` | Thin `#[tauri::command]` commands, with no business rules. `events.rs` implements the `EventSink` port with Tauri events. | `application` |
 | `state.rs` | Composition root: the only place that knows the concrete implementations and injects them into the services. | everything |
 
@@ -202,7 +228,7 @@ command.
 | `api/` | The layer that talks to the backend. Screens never call `invoke` directly: they go through it; `types.ts` mirrors the Rust types. |
 | `state/` | The store with the state of the window. |
 | `services/` | Interface use cases: connecting, SSO login, dock tabs, port-forwards, navigation, live lists. |
-| `features/` | One folder per subject: `clusters`, `resources`, `helm`, `forwards`, `logs`, `terminal`, `sso`, `settings` and `shell` (window frame, dock, dialogs). |
+| `features/` | One folder per subject: `clusters`, `resources`, `helm`, `forwards`, `logs`, `files`, `metrics`, `terminal`, `sso`, `settings` and `shell` (window frame, dock, dialogs). |
 | `components/`, `lib/` | Reusable pieces and pure functions. |
 | `mcp/` | The terminal tools. |
 

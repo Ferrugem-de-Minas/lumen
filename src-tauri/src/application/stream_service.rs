@@ -5,8 +5,9 @@ use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 
 use super::ports::{ClusterApi, EventSink};
+use super::stream_id;
 use crate::domain::resource::ResourceRef;
-use crate::domain::stream::LogOptions;
+use crate::domain::stream::{LogOptions, WorkloadRef};
 
 /// Watches e logs abertos. Cada um é uma task, parada quando a tela não precisa mais dela.
 pub struct StreamService {
@@ -21,8 +22,8 @@ impl StreamService {
         Self { events, watches: Default::default(), logs: Default::default() }
     }
 
-    pub fn start_watch(&self, context: String, api: Arc<dyn ClusterApi>, r: ResourceRef, ns: Option<String>) -> String {
-        let id = uuid::Uuid::new_v4().to_string();
+    pub fn start_watch(&self, window: &str, context: String, api: Arc<dyn ClusterApi>, r: ResourceRef, ns: Option<String>) -> String {
+        let id = stream_id(window);
         let (wid, events) = (id.clone(), self.events.clone());
         let task = tokio::spawn(async move { api.watch(&wid, &r, ns.as_deref(), &*events).await });
         self.watches.lock().insert(id.clone(), (context, task));
@@ -44,12 +45,39 @@ impl StreamService {
         });
     }
 
-    pub fn start_logs(&self, api: Arc<dyn ClusterApi>, ns: String, pod: String, opts: LogOptions) -> String {
-        let id = uuid::Uuid::new_v4().to_string();
+    pub fn start_logs(&self, window: &str, api: Arc<dyn ClusterApi>, ns: String, pod: String, opts: LogOptions) -> String {
+        let id = stream_id(window);
         let (lid, events) = (id.clone(), self.events.clone());
         let task = tokio::spawn(async move { api.follow_logs(&lid, &ns, &pod, &opts, &*events).await });
         self.logs.lock().insert(id.clone(), task);
         id
+    }
+
+    pub fn start_workload_logs(&self, window: &str, api: Arc<dyn ClusterApi>, workload: WorkloadRef, opts: LogOptions) -> String {
+        let id = stream_id(window);
+        let (lid, events) = (id.clone(), self.events.clone());
+        let task = tokio::spawn(async move { api.follow_workload_logs(&lid, &workload, &opts, &*events).await });
+        self.logs.lock().insert(id.clone(), task);
+        id
+    }
+
+    /// Para o que era de uma janela que não existe mais.
+    pub fn close_window(&self, window: &str) {
+        let prefix = format!("{window}/");
+        self.watches.lock().retain(|id, (_, task)| {
+            let mine = id.starts_with(&prefix);
+            if mine {
+                task.abort();
+            }
+            !mine
+        });
+        self.logs.lock().retain(|id, task| {
+            let mine = id.starts_with(&prefix);
+            if mine {
+                task.abort();
+            }
+            !mine
+        });
     }
 
     pub fn stop_logs(&self, id: &str) {

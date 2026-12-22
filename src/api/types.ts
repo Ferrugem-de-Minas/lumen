@@ -96,6 +96,85 @@ export interface Settings {
   closeToTray: boolean;
   /** list (pods, deployments...) -> keys of the hidden columns. */
   hiddenColumns: Record<string, string[]>;
+  /** cluster -> SSH server the connection goes through. */
+  contextSsh: Record<string, SshBastion>;
+  /** Clusters whose login plugin asks questions, shown in a window. */
+  promptLogin: string[];
+  /** cluster -> Prometheus with the CPU and memory history. */
+  contextMetrics: Record<string, MetricsSource>;
+  /** Image of the temporary container that opens the files of pods without a shell. */
+  debugImage: string;
+}
+
+export interface SshBastion {
+  host: string;
+  port: number | null;
+  identityFile: string | null;
+}
+
+export interface MetricsSource {
+  /** An address, or a Service of the cluster as "namespace/name:port". */
+  url: string;
+  username: string | null;
+  password: string | null;
+  token: string | null;
+  headers: Record<string, string>;
+  /** Labels that pick this cluster in a shared server: cluster="prod". */
+  filter: string;
+  caFile: string | null;
+}
+
+export type HistoryTarget =
+  | { type: "pod"; namespace: string; name: string }
+  | { type: "workload"; namespace: string; kind: string; name: string }
+  | { type: "node"; name: string }
+  | { type: "cluster" };
+
+export interface HistorySeries {
+  name: string;
+  samples: { t: number; cpu: number; memory: number }[];
+}
+
+export interface WorkloadRef {
+  namespace: string;
+  kind: string;
+  name: string;
+}
+
+export interface LogMsg {
+  id: string;
+  lines: string[];
+  done: boolean;
+  error: string | null;
+  /** Only for workloads: the source and the time of each line. */
+  origin?: { from: number[]; at: number[]; sources: string[]; live: number };
+}
+
+export interface FileTarget {
+  namespace: string;
+  pod: string;
+  container: string;
+  /** Temporary container used to reach the files, when the container has no shell. */
+  helper: string | null;
+  path: string;
+}
+
+export interface FileEntry {
+  name: string;
+  kind: "dir" | "file" | "link" | "other";
+  size: number;
+  modified: number;
+  mode: string;
+  owner: string;
+  link: string | null;
+}
+
+export interface PromptMsg {
+  id: string;
+  context: string;
+  kind: "login" | "ssh";
+  title: string;
+  open: boolean;
 }
 
 export interface ResourceRef {

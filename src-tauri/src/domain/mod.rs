@@ -4,9 +4,13 @@ pub mod cluster;
 pub mod context;
 pub mod error;
 pub mod forward;
+pub mod files;
 pub mod metrics;
+pub mod metrics_source;
+pub mod prompt;
 pub mod resource;
 pub mod settings;
+pub mod ssh;
 pub mod sso;
 pub mod stream;
 

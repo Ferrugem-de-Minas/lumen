@@ -29,6 +29,31 @@ pub struct LogOptions {
 pub struct LogMsg {
     pub id: String,
     pub lines: Vec<String>,
+    /// Só nos logs de um workload: de quem é cada linha e quando ela foi escrita.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<LogOrigin>,
     pub done: bool,
     pub error: Option<String>,
+}
+
+/// Logs de vários pods misturados. `from` e `at` têm um item por linha.
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LogOrigin {
+    /// Posição em `sources`.
+    pub from: Vec<usize>,
+    /// Milissegundos desde 1970.
+    pub at: Vec<f64>,
+    /// "pod/container" de cada origem vista até agora.
+    pub sources: Vec<String>,
+    /// Pods que existem agora.
+    pub live: usize,
+}
+
+/// Deployment, StatefulSet, DaemonSet, ReplicaSet ou Job.
+#[derive(Debug, Clone, Deserialize)]
+pub struct WorkloadRef {
+    pub namespace: String,
+    pub kind: String,
+    pub name: String,
 }

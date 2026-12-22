@@ -1,4 +1,5 @@
 import { api } from "../api";
+import { errMessage } from "../api/gateway";
 import { disconnectCluster, openCluster, refreshContexts, saveSettings } from "../services/clusters";
 import { navigate, showDetail } from "../services/navigation";
 import { ssoLogin } from "../services/sso";
@@ -7,7 +8,8 @@ import { tr } from "../lib/i18n";
 import { contextLabel, getState, setState } from "../state/store";
 import type { ContextInfo, Settings, SsoProfile } from "../api/types";
 import { EMPTY_PROFILE } from "../features/sso/ProfileEditor";
-import { absolute, find, restore, show, type Handler } from "./bridge";
+import { absolute, find, HIDDEN, restore, show, type Handler } from "./bridge";
+import { metricsSource } from "../lib/metricsSource";
 import { clusterInfo, clusterOf, place, refOf } from "./cluster";
 
 const settings = () => getState().settings!;
@@ -19,7 +21,12 @@ async function refresh(saved?: Settings) {
   await refreshContexts();
 }
 
+const HEADER_SECRET = /auth|token|key|secret|cookie/i;
+
 const clusterText = (c: ContextInfo) => {
+  const { contextSsh, contextMetrics, promptLogin } = settings();
+  const ssh = contextSsh[c.id];
+  const m = contextMetrics[c.id];
   const st = getState().statuses[c.id];
   return show({
     id: c.id,
@@ -29,6 +36,17 @@ const clusterText = (c: ContextInfo) => {
     user: c.user,
     default_namespace: c.namespace,
     login: c.ssoProfile ? `SSO profile ${settings().ssoProfiles.find((p) => p.id === c.ssoProfile)?.name}` : c.auth.type,
+    login_asks_questions: promptLogin.includes(c.id) || null,
+    ssh_server: ssh && { server: ssh.host, port: ssh.port, key_file: ssh.identityFile },
+    prometheus: m && {
+      url: m.url,
+      user: m.username,
+      password: m.password && HIDDEN,
+      token: m.token && HIDDEN,
+      headers: Object.keys(m.headers).length ? Object.fromEntries(Object.entries(m.headers).map(([k, v]) => [k, HEADER_SECRET.test(k) ? HIDDEN : v])) : undefined,
+      label_filter: m.filter,
+      ca_file: m.caFile,
+    },
     color: c.color,
     pinned: c.pinned,
     kubeconfig: c.file,
@@ -92,7 +110,7 @@ export const settingsTools: Record<string, Handler> = {
     const c = clusterInfo(a.cluster);
     const st = await openCluster(c.id, true);
     if (st.status === "connected") return `connected to ${contextLabel(c)}, Kubernetes ${st.version}, default namespace ${st.defaultNamespace ?? "default"}`;
-    throw new Error(`${st.status}: ${st.message ?? ""}${st.status === "sso_login_required" ? `. Use sso_login with the profile "${settings().ssoProfiles.find((p) => p.id === c.ssoProfile)?.name}"` : ""}`);
+    throw new Error(`${st.status}: ${st.message ?? ""}${st.status === "sso_login_required" ? `. Use sso_login with the profile "${settings().ssoProfiles.find((p) => p.id === c.ssoProfile)?.name}"` : ""}${st.status === "auth_failed" && c.auth.type === "exec" && !c.ssoProfile && !settings().promptLogin.includes(c.id) ? '. If the login program asks for a password or MFA code, use edit_cluster with "login_asks_questions" and connect again' : ""}`);
   },
 
   disconnect_cluster: async (a, call) => {
@@ -110,13 +128,37 @@ export const settingsTools: Record<string, Handler> = {
       if (v) m[c.id] = v;
       else delete m[c.id];
     };
+    const ssh = a.ssh_server === undefined ? undefined : a.ssh_server?.server?.trim()
+      ? { host: a.ssh_server.server.trim(), port: a.ssh_server.port ?? null, identityFile: a.ssh_server.key_file ? absolute(a.ssh_server.key_file) : null }
+      : null;
+    let metrics = a.prometheus === undefined ? undefined : a.prometheus?.url === "" ? null : metricsSource(settings().contextMetrics[c.id]);
+    if (metrics) {
+      const p = a.prometheus;
+      if (Object.values(p.headers ?? {}).some((v) => String(v).includes(HIDDEN))) throw new Error(`"headers" has "${HIDDEN}", which is where the app hid a secret; leave headers out to keep them`);
+      // A saved credential must not follow the address to another server.
+      if (p.url !== undefined && p.url !== metrics.url) metrics = { ...metricsSource(), filter: metrics.filter, url: p.url };
+      if (p.user !== undefined) metrics.username = p.user || null;
+      if (p.headers) metrics.headers = Object.fromEntries(Object.entries(p.headers).map(([k, v]) => [k, String(v)]));
+      if (p.label_filter !== undefined) metrics.filter = p.label_filter;
+      if (p.ca_file !== undefined) metrics.caFile = p.ca_file ? absolute(p.ca_file) : null;
+      if (!metrics.url) throw new Error('missing "url" in "prometheus"');
+      const typed = async (label: string) => (await call.ask(tr(`${label} do Prometheus de "${contextLabel(c)}"`, `${label} of the Prometheus of "${contextLabel(c)}"`), [metrics!.url], tr("Salvar", "Save"), [{ key: "value", label, secret: true }])).value;
+      if (p.type_password) metrics.password = await typed(tr("Senha", "Password"));
+      if (p.type_token) metrics.token = await typed("Token");
+    }
     await change(tr(`Cluster "${contextLabel(c)}" ajustado`, `Cluster "${contextLabel(c)}" changed`), call, (s) => {
       put(s.contextAlias, a.nickname?.trim());
       put(s.contextColor, a.color?.trim());
       put(s.contextSso, sso);
+      if (a.login_asks_questions !== undefined) s.promptLogin = [...s.promptLogin.filter((x) => x !== c.id), ...(a.login_asks_questions ? [c.id] : [])];
+      if (ssh) s.contextSsh[c.id] = ssh;
+      else if (ssh === null) delete s.contextSsh[c.id];
+      if (metrics) s.contextMetrics[c.id] = metrics;
+      else if (metrics === null) delete s.contextMetrics[c.id];
       if (a.pinned !== undefined) s.pinnedContexts = a.pinned ? [...new Set([...s.pinnedContexts, c.id])] : s.pinnedContexts.filter((x) => x !== c.id);
     });
-    return clusterText(clusterInfo(c.id));
+    const tested = metrics ? await api.metricsCheck(c.id, metrics).then((n) => (n ? "" : "\nthe Prometheus answered, but has no data about this cluster; check label_filter"), (e) => `\nthe Prometheus did not answer: ${errMessage(e)}`) : "";
+    return clusterText(clusterInfo(c.id)) + tested;
   },
 
   add_kubeconfig: async (a, call) => {
@@ -245,6 +287,7 @@ export const settingsTools: Record<string, Handler> = {
       terminal_font_size: s.terminalFontSize,
       log_lines: s.logTailLines,
       node_shell_image: s.nodeShellImage,
+      files_container_image: s.debugImage,
       helm_path: s.helmPath,
       close_to_tray: s.closeToTray,
       hidden_columns: Object.keys(s.hiddenColumns ?? {}).length ? s.hiddenColumns : undefined,
@@ -268,6 +311,7 @@ export const settingsTools: Record<string, Handler> = {
       if (a.terminal_font_size) s.terminalFontSize = a.terminal_font_size;
       if (a.log_lines) s.logTailLines = a.log_lines;
       if (a.node_shell_image) s.nodeShellImage = a.node_shell_image;
+      if (a.files_container_image) s.debugImage = a.files_container_image;
       if (a.helm_path !== undefined) s.helmPath = a.helm_path || null;
       if (login !== undefined) s.requireSsoProfile = login;
       if (a.close_to_tray !== undefined) s.closeToTray = a.close_to_tray;

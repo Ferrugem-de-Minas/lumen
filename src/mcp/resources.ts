@@ -203,10 +203,20 @@ export const resourceTools: Record<string, Handler> = {
   },
 
   restart_rollout: async (a, call) => {
+    if (!!a.name === !!a.names) throw new Error('use "name" or "names"');
+    const names = [...new Set<string>(a.names ?? [a.name])];
     const { c, ref } = await target(a, ["Deployment", "StatefulSet", "DaemonSet"]);
-    await call.confirm(tr(`Reiniciar ${ref.kind} "${a.name}"?`, `Restart ${ref.kind} "${a.name}"?`), [on(c, a.namespace), tr("Os pods são recriados aos poucos.", "The pods are recreated gradually.")], tr("Reiniciar", "Restart"));
-    await api.restart(c.id, ref, a.namespace, a.name);
-    call.done(tr(`${ref.kind} "${a.name}" reiniciado`, `${ref.kind} "${a.name}" restarted`));
+    // A wrong name shows up before the user confirms.
+    await Promise.all(names.map((n) => read(c, ref, a.namespace, n)));
+    await call.confirm(
+      names.length === 1 ? tr(`Reiniciar ${ref.kind} "${names[0]}"?`, `Restart ${ref.kind} "${names[0]}"?`) : tr(`Reiniciar ${names.length} ${ref.plural}?`, `Restart ${names.length} ${ref.plural}?`),
+      [on(c, a.namespace), ...(names.length > 1 ? names : []), tr("Os pods são recriados aos poucos.", "The pods are recreated gradually.")],
+      tr("Reiniciar", "Restart"),
+    );
+    for (const n of names) {
+      await api.restart(c.id, ref, a.namespace, n);
+      call.done(tr(`${ref.kind} "${n}" reiniciado`, `${ref.kind} "${n}" restarted`));
+    }
     return "the pods are being recreated; use list_resources to follow";
   },
 

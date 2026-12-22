@@ -305,6 +305,8 @@ mod tests {
     #[derive(Default)]
     struct Statuses(Mutex<Vec<SsoStatus>>);
     impl EventSink for Statuses {
+        fn prompt(&self, _: crate::domain::prompt::PromptMsg) {}
+        fn transfer(&self, _: crate::domain::files::TransferMsg) {}
         fn watch(&self, _: WatchMsg) {}
         fn logs(&self, _: LogMsg) {}
         fn terminal_data(&self, _: &str, _: &[u8]) {}

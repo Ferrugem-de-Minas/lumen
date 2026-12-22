@@ -6,7 +6,7 @@
 //! usuário de um arquivo sobrescreva outro com o mesmo nome.
 
 use super::persistence::write_private;
-use crate::application::ports::KubeconfigStore;
+use crate::application::ports::{Access, KubeconfigStore};
 use crate::domain::context::{parse_kubelogin_args, AuthKind, ContextInfo};
 use crate::domain::settings::Settings;
 use crate::domain::{AppError, AppResult};
@@ -206,8 +206,8 @@ pub fn find_context(settings: &Settings, id: &str) -> AppResult<(Kubeconfig, Con
 }
 
 /// Reduz o kubeconfig a um único contexto (para kubectl, helm e o terminal local).
-/// Se `sso_token_file` vier, o usuário passa a autenticar pelo token do SSO.
-pub fn single_context(kc: &Kubeconfig, context: &str, sso_token_file: Option<&Path>) -> AppResult<Kubeconfig> {
+/// Uma credencial em `access` toma o lugar da do kubeconfig, e o proxy vale para o cluster.
+pub fn single_context(kc: &Kubeconfig, context: &str, access: &Access) -> AppResult<Kubeconfig> {
     let ctx = kc
         .contexts
         .iter()
@@ -223,11 +223,22 @@ pub fn single_context(kc: &Kubeconfig, context: &str, sso_token_file: Option<&Pa
         kind: Some("Config".into()),
         ..Default::default()
     };
-    if let Some(token_file) = sso_token_file {
+    if let Some(proxy) = &access.proxy_url {
+        for c in out.clusters.iter_mut().filter_map(|c| c.cluster.as_mut()) {
+            c.proxy_url = Some(proxy.clone());
+        }
+    }
+    if access.token_file.is_some() || access.certificate.is_some() {
+        let text = |p: &PathBuf| p.display().to_string();
         let name = inner.user.clone().unwrap_or_else(|| "lumen-sso".into());
         out.auth_infos = vec![kube::config::NamedAuthInfo {
             name: name.clone(),
-            auth_info: Some(AuthInfo { token_file: Some(token_file.display().to_string()), ..Default::default() }),
+            auth_info: Some(AuthInfo {
+                token_file: access.token_file.as_ref().map(text),
+                client_certificate: access.certificate.as_ref().map(|(c, _)| text(c)),
+                client_key: access.certificate.as_ref().map(|(_, k)| text(k)),
+                ..Default::default()
+            }),
             other: Default::default(),
         }];
         if let Some(c) = out.contexts[0].context.as_mut() {
@@ -275,9 +286,9 @@ impl KubeconfigStore for KubeconfigFiles {
         Ok(path)
     }
 
-    fn write_single(&self, settings: &Settings, id: &str, token_file: Option<&Path>) -> AppResult<PathBuf> {
+    fn write_single(&self, settings: &Settings, id: &str, access: &Access) -> AppResult<PathBuf> {
         let (kc, info) = find_context(settings, id)?;
-        let single = single_context(&kc, &info.name, token_file)?;
+        let single = single_context(&kc, &info.name, access)?;
         let path = self.temp.join(format!("{id}.yaml"));
         write_private(&path, serde_yaml::to_string(&single)?.as_bytes())?;
         Ok(path)
@@ -287,6 +298,21 @@ impl KubeconfigStore for KubeconfigFiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_access_replaces_the_login_and_adds_the_proxy() {
+        let kc = Kubeconfig::from_yaml(
+            "apiVersion: v1\nkind: Config\nclusters:\n- name: c\n  cluster:\n    server: https://10.0.0.1:6443\ncontexts:\n- name: a\n  context:\n    cluster: c\n    user: u\nusers:\n- name: u\n  user:\n    exec:\n      command: aws\n",
+        )
+        .unwrap();
+        let plain = single_context(&kc, "a", &Access::default()).unwrap();
+        assert!(plain.auth_infos[0].auth_info.as_ref().unwrap().exec.is_some());
+        let access = Access { token_file: Some("/t".into()), proxy_url: Some("socks5://127.0.0.1:1".into()), ..Default::default() };
+        let one = single_context(&kc, "a", &access).unwrap();
+        let user = one.auth_infos[0].auth_info.as_ref().unwrap();
+        assert!(user.exec.is_none() && user.token_file.as_deref() == Some("/t"));
+        assert_eq!(one.clusters[0].cluster.as_ref().unwrap().proxy_url.as_deref(), Some("socks5://127.0.0.1:1"));
+    }
 
     #[test]
     fn validates_like_lens() {

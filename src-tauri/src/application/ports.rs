@@ -2,12 +2,16 @@
 //! Nos testes, cada um pode ser trocado por uma versão de mentira.
 
 use crate::domain::context::ContextInfo;
+use crate::domain::files::{FileTarget, Listing, TransferMsg};
 use crate::domain::forward::ForwardTarget;
 use crate::domain::metrics::{Overview, Usage};
+use crate::domain::metrics_source::MetricsSource;
+use crate::domain::prompt::PromptMsg;
 use crate::domain::resource::{ApplyResult, DiscoveredResource, DrainReport, ResourceRef};
 use crate::domain::settings::{Settings, SsoProfile};
+use crate::domain::ssh::SshBastion;
 use crate::domain::sso::{DiscoveryCheck, Grant, Session, SsoStatus};
-use crate::domain::stream::{LogMsg, LogOptions, WatchMsg};
+use crate::domain::stream::{LogMsg, LogOptions, WatchMsg, WorkloadRef};
 use crate::domain::{AppError, AppResult};
 use async_trait::async_trait;
 use parking_lot::Mutex;
@@ -26,6 +30,17 @@ pub trait SettingsStore: Send + Sync {
     fn save(&self, settings: &Settings) -> AppResult<()>;
 }
 
+/// O que muda no kubeconfig para chegar a um cluster.
+#[derive(Debug, Clone, Default)]
+pub struct Access {
+    /// Token do SSO ou do plugin de login, no lugar da credencial do kubeconfig.
+    pub token_file: Option<PathBuf>,
+    /// Certificado e chave devolvidos pelo plugin de login.
+    pub certificate: Option<(PathBuf, PathBuf)>,
+    /// Proxy do túnel SSH.
+    pub proxy_url: Option<String>,
+}
+
 /// Arquivos de kubeconfig do computador.
 pub trait KubeconfigStore: Send + Sync {
     fn files(&self, settings: &Settings) -> Vec<PathBuf>;
@@ -33,9 +48,8 @@ pub trait KubeconfigStore: Send + Sync {
     fn find(&self, settings: &Settings, id: &str) -> AppResult<ContextInfo>;
     /// Confere e salva um kubeconfig colado na interface. Devolve o caminho.
     fn save_text(&self, name: &str, yaml: &str) -> AppResult<PathBuf>;
-    /// Kubeconfig temporário só com este contexto, para kubectl e helm. Com `token_file`,
-    /// o usuário passa a autenticar pelo token do SSO.
-    fn write_single(&self, settings: &Settings, id: &str, token_file: Option<&Path>) -> AppResult<PathBuf>;
+    /// Kubeconfig temporário só com este contexto, para kubectl e helm.
+    fn write_single(&self, settings: &Settings, id: &str, access: &Access) -> AppResult<PathBuf>;
 }
 
 /// Sessões de SSO e o arquivo com o token vigente, lido pelo kube-rs, kubectl e helm.
@@ -56,6 +70,8 @@ pub trait EventSink: Send + Sync {
     fn terminal_data(&self, id: &str, bytes: &[u8]);
     fn terminal_exit(&self, id: &str, message: Option<String>);
     fn sso(&self, status: SsoStatus);
+    fn prompt(&self, msg: PromptMsg);
+    fn transfer(&self, msg: TransferMsg);
 }
 
 pub trait BrowserOpener: Send + Sync {
@@ -123,6 +139,42 @@ pub trait LocalShell: Send + Sync {
     fn open(&self, kubeconfig: Option<&Path>, namespace: Option<&str>) -> AppResult<Box<dyn Shell>>;
 }
 
+// ---------- conexão ----------
+
+/// O `ssh` do computador, com o ~/.ssh/config, as chaves e o agent da pessoa.
+#[async_trait]
+pub trait SshClient: Send + Sync {
+    fn free_port(&self) -> AppResult<u16>;
+    /// Um `ssh` que abre o proxy SOCKS em `local_port`. Em `batch`, falha em vez de perguntar.
+    fn tunnel(&self, bastion: &SshBastion, local_port: u16, batch: bool) -> AppResult<Box<dyn Shell>>;
+    /// Só termina quando a porta local atende.
+    async fn listening(&self, local_port: u16);
+}
+
+/// O que o plugin de login devolveu, já em arquivos que só a pessoa lê.
+#[derive(Debug, Clone, Default)]
+pub struct PluginLogin {
+    pub token_file: Option<PathBuf>,
+    pub certificate: Option<(PathBuf, PathBuf)>,
+    /// Segundos desde 1970. `None`: vale até o cluster recusar.
+    pub expires_at: Option<i64>,
+}
+
+/// Uma execução do plugin e como ler a resposta depois que ele termina.
+pub type PluginRun = (Box<dyn Shell>, Box<dyn FnOnce() -> AppResult<PluginLogin> + Send>);
+
+pub trait CredentialPlugins: Send + Sync {
+    /// Prepara o plugin de credenciais (`exec`) do kubeconfig para rodar num terminal.
+    fn prepare(&self, settings: &Settings, id: &str) -> AppResult<PluginRun>;
+}
+
+/// Consultas a um Prometheus que fica fora do cluster.
+#[async_trait]
+pub trait PrometheusClient: Send + Sync {
+    /// GET em `path` (ex.: `api/v1/query_range`).
+    async fn get(&self, source: &MetricsSource, path: &str, params: &[(&str, String)]) -> AppResult<Value>;
+}
+
 // ---------- cluster ----------
 
 /// Conexões já feitas e último erro de um encaminhamento de porta.
@@ -160,7 +212,7 @@ pub struct Connection {
 #[async_trait]
 pub trait ClusterConnector: Send + Sync {
     /// Monta o cliente do contexto, sem falar com o servidor ainda.
-    async fn connect(&self, settings: &Settings, id: &str, token_file: Option<&Path>) -> AppResult<Connection>;
+    async fn connect(&self, settings: &Settings, id: &str, access: &Access) -> AppResult<Connection>;
 }
 
 /// Um cluster conectado.
@@ -193,6 +245,21 @@ pub trait ClusterApi: Send + Sync {
     /// Manda as linhas para `events` até o log acabar ou a task ser abortada.
     async fn follow_logs(&self, id: &str, ns: &str, pod: &str, opts: &LogOptions, events: &dyn EventSink);
     async fn fetch_logs(&self, ns: &str, pod: &str, opts: LogOptions) -> AppResult<String>;
+    /// Logs de todos os pods de um workload, inclusive os que nascerem depois.
+    async fn follow_workload_logs(&self, id: &str, w: &WorkloadRef, opts: &LogOptions, events: &dyn EventSink);
+    async fn fetch_workload_logs(&self, w: &WorkloadRef, opts: LogOptions) -> AppResult<String>;
+
+    async fn list_files(&self, t: &FileTarget) -> AppResult<Listing>;
+    /// Põe no pod um container temporário que enxerga os arquivos de `t`. Devolve o nome dele.
+    /// Ele não pode ser tirado: só some quando o pod for recriado.
+    async fn add_file_helper(&self, t: &FileTarget, image: &str) -> AppResult<String>;
+    /// Copia para `local`. Uma pasta vira uma pasta. `progress` recebe os bytes já copiados.
+    async fn download(&self, t: &FileTarget, local: &Path, dir: bool, progress: &(dyn Fn(u64) + Send + Sync)) -> AppResult<u64>;
+    /// Copia o arquivo ou a pasta `local` para dentro da pasta `t.path`.
+    async fn upload(&self, t: &FileTarget, local: &Path, progress: &(dyn Fn(u64) + Send + Sync)) -> AppResult<u64>;
+
+    /// GET num Service do cluster, por dentro do servidor da API. `service` é "namespace/nome:porta".
+    async fn service_get(&self, service: &str, path: &str, params: &[(&str, String)]) -> AppResult<Value>;
 
     fn pod_shell(&self, shell: PodShell) -> Box<dyn Shell>;
     /// Cria o pod que dá acesso ao nó. Ele é apagado quando o shell termina.

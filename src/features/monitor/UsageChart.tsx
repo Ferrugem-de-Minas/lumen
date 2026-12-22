@@ -23,6 +23,11 @@ export const seriesColor = (slot: number) => (slot ? `var(--series-${slot})` : "
 
 export const clock = (t: number, seconds = false) => new Date(t).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
 
+const HOUR = 3_600_000;
+
+/** A tick of the time axis: the day too, when the chart covers several. */
+const moment = (t: number, span: number) => (span > 48 * HOUR ? new Date(t).toLocaleDateString(locale, { day: "2-digit", month: "2-digit" }) : clock(t));
+
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [w, setW] = useState(0);
@@ -38,20 +43,20 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
 }
 
 /** The path of a line, broken where the data has a gap. */
-function linePath(pts: { x: number; y: number; t: number }[]): string {
+function linePath(pts: { x: number; y: number; t: number }[], gap = GAP_MS): string {
   let d = "";
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
-    const jump = i === 0 || p.t - pts[i - 1].t > GAP_MS;
+    const jump = i === 0 || p.t - pts[i - 1].t > gap;
     d += `${jump ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`;
   }
   return d;
 }
 
-function areaPath(pts: { x: number; y: number; t: number }[], base: number): string {
+function areaPath(pts: { x: number; y: number; t: number }[], base: number, gap = GAP_MS): string {
   const runs: (typeof pts)[] = [];
   for (let i = 0; i < pts.length; i++) {
-    if (i === 0 || pts[i].t - pts[i - 1].t > GAP_MS) runs.push([]);
+    if (i === 0 || pts[i].t - pts[i - 1].t > gap) runs.push([]);
     runs[runs.length - 1].push(pts[i]);
   }
   return runs
@@ -77,6 +82,8 @@ export function UsageChart({
   onHover,
   focus,
   empty,
+  gap = GAP_MS,
+  tolerance = TOLERANCE_MS,
 }: {
   title: string;
   icon: ReactNode;
@@ -90,6 +97,8 @@ export function UsageChart({
   /** Pod highlighted in the legend; the others fade. */
   focus: string | null;
   empty: string;
+  gap?: number;
+  tolerance?: number;
 }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const height = 210;
@@ -111,11 +120,11 @@ export function UsageChart({
   const times = useMemo(() => [...new Set(visible.flatMap((s) => s.samples.map((p) => p.t)))].filter((t) => t >= from && t <= to).sort((a, b) => a - b), [visible, from, to]);
   const at = hover != null && times.length ? times[nearest(times, hover)] : null;
   const rows = at == null ? [] : visible
-    .map((s) => ({ s, v: valueAt(s.samples, at, field, TOLERANCE_MS) }))
+    .map((s) => ({ s, v: valueAt(s.samples, at, field, tolerance) }))
     .filter((r): r is { s: (typeof visible)[number]; v: number } => r.v != null)
     .sort((a, b) => b.v - a.v);
   const total = rows.reduce((n, r) => n + r.v, 0);
-  const now = visible.reduce((n, s) => n + (s.samples.length && to - s.samples[s.samples.length - 1].t < GAP_MS ? s.samples[s.samples.length - 1][field] : 0), 0);
+  const now = visible.reduce((n, s) => n + (s.samples.length && to - s.samples[s.samples.length - 1].t < gap ? s.samples[s.samples.length - 1][field] : 0), 0);
   const hasData = times.length > 0;
 
   const pick = (clientX: number) => {
@@ -172,11 +181,11 @@ export function UsageChart({
               </g>
             ))}
             {xTicks.map((t) => (
-              <text key={t} x={x(t)} y={height - 6} textAnchor="middle" className="tick">{clock(t)}</text>
+              <text key={t} x={x(t)} y={height - 6} textAnchor="middle" className="tick">{moment(t, to - from)}</text>
             ))}
             {hasData && visible.length <= 2 && visible.map((s) => {
               const pts = s.samples.map((p) => ({ t: p.t, x: x(Math.max(from, p.t)), y: y(p[field]) }));
-              return <path key={s.key} d={areaPath(pts, m.t + ih)} fill={`url(#g-${field}-${s.slot})`} opacity={focus && focus !== s.key ? 0.2 : 1} />;
+              return <path key={s.key} d={areaPath(pts, m.t + ih, gap)} fill={`url(#g-${field}-${s.slot})`} opacity={focus && focus !== s.key ? 0.2 : 1} />;
             })}
             {limit > 0 && limit <= top && (
               <g>
@@ -188,7 +197,7 @@ export function UsageChart({
               const pts = s.samples.map((p) => ({ t: p.t, x: x(Math.max(from, p.t)), y: y(p[field]) }));
               const dim = focus && focus !== s.key;
               return (
-                <path key={s.key} d={linePath(pts)} fill="none" stroke={seriesColor(s.slot)} strokeWidth={focus === s.key ? 2.5 : 2} strokeLinejoin="round" strokeLinecap="round" opacity={dim ? 0.18 : 1} />
+                <path key={s.key} d={linePath(pts, gap)} fill="none" stroke={seriesColor(s.slot)} strokeWidth={focus === s.key ? 2.5 : 2} strokeLinejoin="round" strokeLinecap="round" opacity={dim ? 0.18 : 1} />
               );
             })}
             {at != null && (
@@ -202,7 +211,7 @@ export function UsageChart({
         {!hasData && <div className="usage-empty dim small">{empty}</div>}
         {at != null && rows.length > 0 && (
           <div className="usage-tip" style={tipRight ? { right: width - tipLeft + 12 } : { left: tipLeft + 12 }}>
-            <div className="dim small">{clock(at, true)}</div>
+            <div className="dim small">{to - from > 2 * HOUR ? new Date(at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : clock(at, true)}</div>
             {rows.slice(0, 8).map((r) => (
               <div key={r.s.key} className="usage-tip-row">
                 <span className="key" style={{ background: seriesColor(r.s.slot) }} />

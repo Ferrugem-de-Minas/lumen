@@ -1,5 +1,7 @@
 //! Preferências do app e perfis de SSO.
 
+use super::metrics_source::MetricsSource;
+use super::ssh::SshBastion;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -68,6 +70,14 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// lista (pods, deployments...) -> colunas escondidas no menu de colunas.
     pub hidden_columns: BTreeMap<String, Vec<String>>,
+    /// contexto (id) -> servidor SSH por onde passa a conexão.
+    pub context_ssh: BTreeMap<String, SshBastion>,
+    /// Contextos (id) cujo plugin de login faz perguntas, mostradas numa janela.
+    pub prompt_login: Vec<String>,
+    /// contexto (id) -> Prometheus de onde vem o histórico de CPU e memória.
+    pub context_metrics: BTreeMap<String, MetricsSource>,
+    /// Imagem do container temporário que abre os arquivos de pods sem shell.
+    pub debug_image: String,
 }
 
 impl Default for Settings {
@@ -89,6 +99,10 @@ impl Default for Settings {
             watched_pods: BTreeMap::new(),
             close_to_tray: true,
             hidden_columns: BTreeMap::new(),
+            context_ssh: BTreeMap::new(),
+            prompt_login: vec![],
+            context_metrics: BTreeMap::new(),
+            debug_image: "docker.io/library/busybox:1.37".into(),
         }
     }
 }

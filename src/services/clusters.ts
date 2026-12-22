@@ -1,8 +1,16 @@
 import { tr } from "../lib/i18n";
-import { api, onSso } from "../api";
+import { api, onDisconnected, onPrompt, onSettings, onSso } from "../api";
 import { errMessage } from "../api/gateway";
 import { getState, setState, toast } from "../state/store";
 import type { Settings } from "../api/types";
+import { navigate } from "./navigation";
+
+declare global {
+  interface Window {
+    /** Set by the backend on the windows it opens: what to show first. */
+    __LUMEN_OPEN__?: string;
+  }
+}
 
 export async function bootstrap() {
   const [settings, contexts, sso, forwards] = await Promise.all([api.settingsGet(), api.contexts(), api.ssoStatus(), api.pfList()]);
@@ -25,6 +33,18 @@ export async function bootstrap() {
       }
     }
   });
+  onSettings(async () => {
+    const fresh = await api.settingsGet();
+    applyTheme(fresh.theme);
+    setState({ settings: fresh });
+    await refreshContexts();
+  });
+  onDisconnected(dropCluster);
+  onPrompt((p) => setState((s) => ({ prompts: [...s.prompts.filter((x) => x.id !== p.id), ...(p.open ? [p] : [])] })));
+  // A window opened on a cluster or page.
+  const asked = new URLSearchParams(window.__LUMEN_OPEN__ ?? "");
+  const wanted = contexts.find((c) => c.id === asked.get("context"));
+  if (wanted) openCluster(wanted.id, true).then(() => asked.get("view") && navigate(asked.get("view")!));
   // Verificação de saúde a cada 30s (como o Lens). O backend aplica o backoff de
   // autenticação, então um kubelogin não abre abas de login em sequência.
   setInterval(async () => {
@@ -87,9 +107,21 @@ export async function loadNamespaces(id: string) {
 
 export async function disconnectCluster(id: string) {
   await api.disconnect(id);
+  dropCluster(id);
+}
+
+function dropCluster(id: string) {
   setState((s) => {
     const statuses = { ...s.statuses };
     delete statuses[id];
     return { statuses, active: s.active === id ? null : s.active, view: s.active === id ? "catalog" : s.view };
   });
+}
+
+/** The login plugin of this cluster asks questions: show them, and connect. */
+export async function signInWithPrompt(id: string) {
+  await saveSettings((s) => {
+    if (!s.promptLogin.includes(id)) s.promptLogin.push(id);
+  });
+  return openCluster(id, true);
 }

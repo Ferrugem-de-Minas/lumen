@@ -139,9 +139,11 @@ export function niceScale(max: number, ticks = 4, base: 10 | 1024 = 10): { top: 
 export function timeTicks(from: number, to: number, count = 5): number[] {
   const span = to - from;
   if (span <= 0) return [];
-  const opts = [1, 2, 5, 10, 15, 30, 60].map((m) => m * 60_000);
+  const opts = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880].map((m) => m * 60_000);
   const step = opts.find((s) => span / s <= count) ?? opts[opts.length - 1];
   const out: number[] = [];
-  for (let t = Math.ceil(from / step) * step; t <= to; t += step) out.push(t);
+  // Ticks of hours and days fall on the local clock, not on UTC.
+  const zone = step > 3_600_000 ? new Date(from).getTimezoneOffset() * 60_000 : 0;
+  for (let t = Math.ceil((from - zone) / step) * step + zone; t <= to; t += step) out.push(t);
   return out;
 }

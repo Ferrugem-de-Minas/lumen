@@ -6,7 +6,7 @@
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Window, WindowEvent};
+use tauri::{AppHandle, Manager};
 
 use crate::i18n::tr;
 use crate::state::AppState;
@@ -61,13 +61,7 @@ pub fn show(app: &AppHandle) {
     }
 }
 
-/// Ao fechar a janela, esconde em vez de fechar quando a opção está ligada.
-pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    let WindowEvent::CloseRequested { api, .. } = event else { return };
-    let app = window.app_handle();
-    let keep = app.try_state::<TrayReady>().is_some() && app.try_state::<AppState>().is_some_and(|st| st.settings.get().close_to_tray);
-    if keep {
-        api.prevent_close();
-        let _ = window.hide();
-    }
+/// Fechar a janela deixa o Lumen na bandeja: a opção está ligada e o ícone existe.
+pub fn keeps_running(app: &AppHandle) -> bool {
+    app.try_state::<TrayReady>().is_some() && app.try_state::<AppState>().is_some_and(|st| st.settings.get().close_to_tray)
 }

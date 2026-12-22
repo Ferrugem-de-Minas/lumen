@@ -126,7 +126,7 @@ async fn main() {
     println!("7. watch (kube-runtime) recebe a criação de um objeto");
     {
         let cm_ref = ResourceRef { group: "".into(), version: "v1".into(), kind: "ConfigMap".into(), plural: "configmaps".into(), namespaced: true };
-        let watch = streams.start_watch(ctx.id.clone(), api.clone(), cm_ref, Some("dev".into()));
+        let watch = streams.start_watch("main", ctx.id.clone(), api.clone(), cm_ref, Some("dev".into()));
         let name = format!("watched-{}", chrono::Utc::now().timestamp());
         let seen = |wanted: &dyn Fn(&WatchMsg) -> bool| events.watch.lock().iter().any(wanted);
         let pause = || tokio::time::sleep(std::time::Duration::from_millis(100));
