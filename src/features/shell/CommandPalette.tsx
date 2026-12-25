@@ -1,4 +1,5 @@
 import { tr } from "../../lib/i18n";
+import { gitopsRefs } from "../../lib/gitops";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { contextLabel, getState, setState, useStore } from "../../state/store";
@@ -57,7 +58,7 @@ export function CommandPalette() {
   const cmds = useMemo<Cmd[]>(() => {
     const out: Cmd[] = [];
     if (active) {
-      for (const g of NAV) for (const it of g.items) out.push({ id: `nav:${it.id}`, title: it.title, hint: g.title, run: () => navigate(it.id) });
+      for (const g of NAV) if (g.title !== "GitOps" || gitopsRefs(apiRes).length) for (const it of g.items) out.push({ id: `nav:${it.id}`, title: it.title, hint: g.title, run: () => navigate(it.id) });
       for (const r of apiRes) if (r.group && r.verbs.includes("list") && !NAV.some((g) => g.items.some((x) => x.title === r.kind))) out.push({ id: `crd:${r.group}/${r.plural}`, title: r.kind, hint: r.group, run: () => navigate("custom", r) });
       out.push({ id: "create", title: tr("Criar recurso a partir de YAML", "Create resource from YAML"), hint: tr("ação", "action"), run: () => openCreate(active) });
       out.push({ id: "pf", title: "Port forwards", hint: tr("Rede", "Network"), run: () => navigate("port-forwards") });

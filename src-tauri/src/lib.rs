@@ -72,6 +72,7 @@ pub fn run() {
             resources::res_yaml,
             resources::res_replace_yaml,
             resources::res_apply_yaml,
+            resources::res_patch,
             resources::res_delete,
             resources::res_scale,
             resources::res_restart,

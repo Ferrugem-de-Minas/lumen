@@ -864,6 +864,185 @@
     }
   },
   {
+    "name": "list_gitops",
+    "description": "Lists the Argo CD applications and the Flux Kustomizations, HelmReleases and sources: status, revision, source and what went wrong. view_resource shows everything about one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "All by default."
+        },
+        "only_problems": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sync_gitops",
+    "description": "Asks Argo CD or Flux to bring the cluster to what the source says now. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Application (Argo CD), Kustomization, HelmRelease, or a Flux source such as GitRepository."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "prune": {
+          "type": "boolean",
+          "description": "Argo CD: also delete from the cluster what is no longer in the source. The window lists it."
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "pause_gitops",
+    "description": "Stops or resumes the automatic sync of an Argo CD application, or suspends or resumes a Flux object. The user confirms in the Lumen window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Application (Argo CD), Kustomization, HelmRelease, or a Flux source such as GitRepository."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pause": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "name",
+        "pause"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "view_costs",
+    "description": "Estimates what each namespace or workload costs per month, from what the running pods reserve and use now, and how much is reserved and not used. To see whether the usage now is typical, use usage_history before suggesting smaller requests.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "namespace",
+            "workload"
+          ],
+          "description": "namespace by default."
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "50 by default."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "set_cost_prices",
+    "description": "Sets the prices per month that view_costs uses in a cluster. Only the given ones change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "description": "Name, nickname or id of the cluster; the one open in the window by default."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Code of three letters, such as USD or BRL. Changing it needs the three prices."
+        },
+        "core": {
+          "type": "number",
+          "minimum": 0,
+          "description": "One CPU core."
+        },
+        "memory_gib": {
+          "type": "number",
+          "minimum": 0,
+          "description": "One GiB of memory."
+        },
+        "disk_gib": {
+          "type": "number",
+          "minimum": 0,
+          "description": "One GiB of disk."
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "Back to the example prices."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "set_node_schedulable",
     "description": "Lets a node receive new pods or not (uncordon and cordon). The user confirms in the Lumen window.",
     "inputSchema": {

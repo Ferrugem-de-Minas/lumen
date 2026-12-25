@@ -99,6 +99,9 @@ impl ClusterApi for KubeCluster {
     async fn apply_yaml(&self, yaml: &str, default_ns: &str, dry_run: bool) -> AppResult<Vec<ApplyResult>> {
         resources::apply_yaml(self.client(), yaml, default_ns, dry_run).await
     }
+    async fn patch(&self, r: &ResourceRef, ns: Option<&str>, name: &str, patch: Value) -> AppResult<Value> {
+        resources::merge_patch(self.client(), r, ns, name, patch).await
+    }
     async fn delete(&self, r: &ResourceRef, ns: Option<&str>, name: &str, force: bool) -> AppResult<()> {
         resources::delete(self.client(), r, ns, name, force).await
     }

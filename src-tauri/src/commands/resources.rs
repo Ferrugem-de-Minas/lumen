@@ -31,6 +31,11 @@ pub async fn res_apply_yaml(st: S<'_>, id: String, yaml: String, namespace: Opti
 }
 
 #[tauri::command]
+pub async fn res_patch(st: S<'_>, id: String, res: ResourceRef, namespace: Option<String>, name: String, patch: Value) -> AppResult<Value> {
+    st.clusters.api(&id).await?.patch(&res, namespace.as_deref(), &name, patch).await
+}
+
+#[tauri::command]
 pub async fn res_delete(st: S<'_>, id: String, res: ResourceRef, namespace: Option<String>, name: String, force: bool) -> AppResult<()> {
     st.clusters.api(&id).await?.delete(&res, namespace.as_deref(), &name, force).await
 }

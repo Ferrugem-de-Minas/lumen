@@ -30,6 +30,8 @@ export const api = {
   replaceYaml: (id: string, res: ResourceRef, namespace: string | null | undefined, name: string, yaml: string) =>
     call<KObject>("res_replace_yaml", { id, res, namespace, name, yaml }),
   applyYaml: (id: string, yaml: string, namespace?: string | null, dryRun = false) => call<ApplyResult[]>("res_apply_yaml", { id, yaml, namespace, dryRun }),
+  /** JSON merge patch: changes only the fields in it, and null removes one. */
+  patch: (id: string, res: ResourceRef, namespace: string | null | undefined, name: string, patch: object) => call<KObject>("res_patch", { id, res, namespace, name, patch }),
   remove: (id: string, res: ResourceRef, namespace: string | null | undefined, name: string, force = false) =>
     call<void>("res_delete", { id, res, namespace, name, force }),
   scale: (id: string, res: ResourceRef, namespace: string, name: string, replicas: number) =>

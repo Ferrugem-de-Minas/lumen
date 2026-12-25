@@ -322,13 +322,14 @@ export interface NavGroup {
 }
 
 export const NAV: NavGroup[] = [
-  { title: "Cluster", items: [{ id: "overview", title: tr("Visão geral", "Overview") }, { id: "pod-monitor", title: tr("Monitor de pods", "Pod monitor") }, { id: "nodes", title: tr("Nós", "Nodes") }, { id: "namespaces", title: "Namespaces" }, { id: "events", title: tr("Eventos", "Events") }] },
+  { title: "Cluster", items: [{ id: "overview", title: tr("Visão geral", "Overview") }, { id: "pod-monitor", title: tr("Monitor de pods", "Pod monitor") }, { id: "costs", title: tr("Custos", "Costs") }, { id: "nodes", title: tr("Nós", "Nodes") }, { id: "namespaces", title: "Namespaces" }, { id: "events", title: tr("Eventos", "Events") }] },
   { title: "Workloads", items: ["pods", "deployments", "statefulsets", "daemonsets", "replicasets", "jobs", "cronjobs"].map((id) => ({ id, title: RESOURCES[id].title })) },
   { title: tr("Configuração", "Configuration"), items: ["configmaps", "secrets", "resourcequotas", "limitranges", "hpa", "pdb", "priorityclasses"].map((id) => ({ id, title: RESOURCES[id].title })) },
   { title: tr("Rede", "Network"), items: ["services", "endpointslices", "ingresses", "ingressclasses", "networkpolicies"].map((id) => ({ id, title: RESOURCES[id].title })) },
   { title: tr("Armazenamento", "Storage"), items: ["pvc", "pv", "storageclasses"].map((id) => ({ id, title: RESOURCES[id].title })) },
   { title: tr("Controle de acesso", "Access control"), items: ["serviceaccounts", "roles", "rolebindings", "clusterroles", "clusterrolebindings"].map((id) => ({ id, title: RESOURCES[id].title })) },
   { title: "Helm", items: [{ id: "helm-releases", title: "Releases" }, { id: "helm-charts", title: "Charts" }] },
+  { title: "GitOps", items: [{ id: "gitops", title: "Argo CD / Flux" }] },
   { title: tr("Recursos personalizados", "Custom resources"), items: [{ id: "crds", title: tr("Definições (CRDs)", "Definitions (CRDs)") }] },
 ];
 

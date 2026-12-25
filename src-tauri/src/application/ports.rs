@@ -231,6 +231,8 @@ pub trait ClusterApi: Send + Sync {
     async fn get_yaml(&self, r: &ResourceRef, ns: Option<&str>, name: &str) -> AppResult<String>;
     async fn replace_yaml(&self, r: &ResourceRef, ns: Option<&str>, name: &str, yaml: &str) -> AppResult<Value>;
     async fn apply_yaml(&self, yaml: &str, default_ns: &str, dry_run: bool) -> AppResult<Vec<ApplyResult>>;
+    /// Muda só os campos do `patch` (JSON merge patch); `null` tira o campo.
+    async fn patch(&self, r: &ResourceRef, ns: Option<&str>, name: &str, patch: Value) -> AppResult<Value>;
     async fn delete(&self, r: &ResourceRef, ns: Option<&str>, name: &str, force: bool) -> AppResult<()>;
     async fn events_for(&self, ns: Option<&str>, uid: &str) -> AppResult<Vec<Value>>;
 

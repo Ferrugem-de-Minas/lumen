@@ -13,6 +13,8 @@ import { Labels, ContainerDots, RESOURCES } from "./catalog";
 import { age, bytes, cores, cpuCores, memBytes, shortTime } from "../../lib/format";
 import { conditionTone, nodeStatus, podStatus, workloadReady } from "../../lib/status";
 import { Badge, Button, Empty, IconButton, KV, Meter, Spinner, Tabs } from "../../components/ui";
+import { isGitops } from "../../lib/gitops";
+import { GitopsSection } from "../gitops/GitopsSection";
 import { UsageHistory } from "../metrics/UsageHistory";
 import { YamlEditor } from "../../components/YamlEditor";
 import type { KObject, ResourceRef } from "../../api/types";
@@ -131,6 +133,7 @@ function Section({ title, children, right }: { title: string; children: React.Re
 }
 
 function KindSection({ ctx, r, o }: { ctx: string; r: ResourceRef; o: KObject }) {
+  if (isGitops(r)) return <GitopsSection ctx={ctx} r={r} o={o} />;
   switch (r.kind) {
     case "Pod":
       return <PodSection ctx={ctx} o={o} />;

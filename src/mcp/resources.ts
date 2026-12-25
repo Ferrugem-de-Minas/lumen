@@ -233,10 +233,7 @@ export const resourceTools: Record<string, Handler> = {
     const ref = RESOURCES.cronjobs.ref;
     const state = async () => !!(await read(c, ref, a.namespace, a.name)).spec?.suspend;
     if ((await state()) === a.suspend) return a.suspend ? "it is already suspended" : "it is not suspended";
-    const set = async (suspend: boolean) => {
-      const [r] = await api.applyYaml(c.id, JSON.stringify({ apiVersion: "batch/v1", kind: "CronJob", metadata: { name: a.name, namespace: a.namespace }, spec: { suspend } }), a.namespace);
-      if (!r?.ok) throw new Error(r?.message ?? "the cluster did not answer");
-    };
+    const set = (suspend: boolean) => api.patch(c.id, ref, a.namespace, a.name, { spec: { suspend } });
     await call.confirm(a.suspend ? tr(`Suspender o CronJob "${a.name}"?`, `Suspend the CronJob "${a.name}"?`) : tr(`Retomar o CronJob "${a.name}"?`, `Resume the CronJob "${a.name}"?`), [on(c, a.namespace)], a.suspend ? tr("Suspender", "Suspend") : tr("Retomar", "Resume"));
     await set(a.suspend);
     call.done(a.suspend ? tr(`CronJob "${a.name}" suspenso`, `CronJob "${a.name}" suspended`) : tr(`CronJob "${a.name}" retomado`, `CronJob "${a.name}" resumed`), restore(state, a.suspend, () => set(!a.suspend)));

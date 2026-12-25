@@ -9,6 +9,8 @@ import { startForward } from "../../services/forwards";
 import { setState, toast } from "../../state/store";
 import type { KObject, ResourceRef } from "../../api/types";
 import { confirm } from "../../services/confirm";
+import { isGitops } from "../../lib/gitops";
+import { gitopsActions } from "../gitops/actions";
 import { entryFor, isWatched, toggleWatch } from "../../services/monitor";
 
 export interface ObjAction {
@@ -69,7 +71,7 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
         id: "suspend", label: o.spec?.suspend ? tr("Retomar", "Resume") : tr("Suspender", "Suspend"), icon: <Pause size={s} />,
         run: async () => {
           try {
-            await api.applyYaml(ctx, JSON.stringify({ apiVersion: "batch/v1", kind: "CronJob", metadata: { name, namespace: ns }, spec: { suspend: !o.spec?.suspend } }), ns);
+            await api.patch(ctx, ref, ns, name, { spec: { suspend: !o.spec?.suspend } });
             toast("ok", o.spec?.suspend ? tr("CronJob retomado", "CronJob resumed") : tr("CronJob suspenso", "CronJob suspended"));
           } catch (e) {
             handleError(e);
@@ -105,6 +107,7 @@ export function actionsFor(ctx: string, ref: ResourceRef, o: KObject): ObjAction
       break;
     }
   }
+  if (isGitops(ref)) out.push(...gitopsActions(ctx, ref, o));
   const watch = entryFor(ref.kind, o);
   if (watch) {
     const on = isWatched(ctx, watch);

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import tools from "./tools.json";
 
 // Um cluster de mentira, com o que os comandos do Rust fariam.
-const db = vi.hoisted(() => ({ objects: {} as Record<string, any>, settings: {} as any, calls: [] as any[], version: 1 }));
+const db = vi.hoisted(() => ({ objects: {} as Record<string, any>, settings: {} as any, calls: [] as any[], version: 1, kinds: [] as any[], oldArgo: false }));
 vi.hoisted(() => {
   const g = globalThis as any;
   g.window = { addEventListener() {}, removeEventListener() {} };
@@ -40,6 +40,19 @@ vi.mock("@tauri-apps/api/core", () => ({
         if (a.res.kind === "Ingress") throw { code: "forbidden", message: "forbidden" };
         return structuredClone(Object.values(db.objects).filter((o) => o.kind === a.res.kind && (!a.namespace || o.metadata.namespace === a.namespace)));
       }
+      case "res_patch": {
+        const merge = (o: any, p: any): any => {
+          const out = { ...o };
+          for (const [k, v] of Object.entries(p)) if (v === null) delete out[k]; else out[k] = typeof v === "object" && !Array.isArray(v) ? merge(out[k], v) : v;
+          return out;
+        };
+        const { status, ...rest } = merge(db.objects[key], a.patch);
+        // What a CRD does with a field that it doesn't know.
+        if (db.oldArgo) delete rest.spec?.syncPolicy?.automated?.enabled;
+        return structuredClone((db.objects[key] = { ...rest, status, metadata: { ...rest.metadata, resourceVersion: String(++db.version) } }));
+      }
+      case "cluster_api_resources": return db.kinds;
+      case "metrics_pods": return { "dev/web-1": { cpu: 0.5, memory: 1024 ** 3 } };
       case "res_apply_yaml": {
         const r = { kind: "ConfigMap", name: "x", namespace: "dev", ok: !a.yaml.includes("bad"), message: "nope" };
         return a.dryRun ? [{ ...r, doc: a.yaml, before: "data:\n  a: 1\n", after: a.yaml }] : [r];
@@ -72,18 +85,20 @@ const go = (name: string, args: any = {}, call = testCall()) => run(handlers, na
 
 beforeEach(async () => {
   db.calls = [];
-  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true, hiddenColumns: {}, contextSsh: {}, promptLogin: [], contextMetrics: {}, debugImage: "busybox" };
+  db.settings = { kubeconfigPaths: [], ssoProfiles: [], contextSso: {}, requireSsoProfile: null, pinnedContexts: [], contextAlias: {}, contextColor: {}, theme: "dark", nodeShellImage: "alpine", terminalFontSize: 13, logTailLines: 500, helmPath: null, watchedPods: {}, closeToTray: true, hiddenColumns: {}, contextSsh: {}, promptLogin: [], contextMetrics: {}, contextPrices: {}, debugImage: "busybox" };
   db.objects = {
     "Deployment/dev/web": { kind: "Deployment", metadata: { name: "web", namespace: "dev", uid: "u", resourceVersion: "1" }, spec: { replicas: 2, image: "web:1" } },
     "Secret/dev/db": { kind: "Secret", metadata: { name: "db", namespace: "dev", uid: "s", resourceVersion: "1" }, data: { password: btoa("hunter22"), user: btoa("ana") } },
   };
+  db.kinds = [];
+  db.oldArgo = false;
   history.set([]);
-  setState({ settings: structuredClone(db.settings), contexts: await api.contexts(), active: "c1", statuses: { c1: { id: "c1", status: "connected", version: "v1.33.1", platform: null, message: null, defaultNamespace: null } } });
+  setState({ apiResources: {}, settings: structuredClone(db.settings), contexts: await api.contexts(), active: "c1", statuses: { c1: { id: "c1", status: "connected", version: "v1.33.1", platform: null, message: null, defaultNamespace: null } } });
 });
 
 it("toda ferramenta descrita existe, e todo comando do app tem ferramenta", () => {
   expect(Object.keys(handlers).sort()).toEqual(tools.map((t) => t.name).sort());
-  const sources = Object.values(import.meta.glob("./{cluster,files,helm,resources,settings,terminals}.ts", { query: "?raw", import: "default", eager: true })).join("\n");
+  const sources = Object.values(import.meta.glob("./{cluster,files,gitops,helm,resources,settings,terminals}.ts", { query: "?raw", import: "default", eager: true })).join("\n");
   // O resto passa pelas ações das telas, ou é trabalho interno do terminal e das tabelas ao vivo.
   const elsewhere = ["workloadLogsStart", "filesDownload", "filesUpload", "settingsSave", "connect", "disconnect", "namespaces", "watchStart", "watchStop", "termNode", "termLocal", "termWrite", "termResize", "pfStart", "pfStop", "ssoLogin", "contexts"];
   expect(Object.keys(api).filter((m) => !new RegExp(`api\\.${m}\\b`).test(sources) && !elsewhere.includes(m))).toEqual([]);
@@ -289,4 +304,67 @@ it("sets the SSH server and the Prometheus, with the secret typed in the window"
 it("sums up the usage history", async () => {
   expect(await go("usage_history", { of: "workload", namespace: "dev", kind: "Deployment", name: "web" })).toContain("web-1: cpu avg 200m max 300m now 300m; memory avg 2.0 MiB max 3.0 MiB");
   await expect(go("usage_history", { of: "node" })).rejects.toThrow('missing "name"');
+});
+
+const crd = (group: string, kind: string) => ({ group, version: "v1", kind, plural: `${kind.toLowerCase()}s`, namespaced: true, verbs: ["list"] });
+const put = (o: any) => (db.objects[`${o.kind}/${o.metadata.namespace}/${o.metadata.name}`] = o);
+
+it("suspends a CronJob without touching the rest of it", async () => {
+  put({ kind: "CronJob", metadata: { name: "backup", namespace: "dev", uid: "c" }, spec: { schedule: "0 3 * * *" } });
+  await go("suspend_cronjob", { namespace: "dev", name: "backup", suspend: true });
+  expect(db.objects["CronJob/dev/backup"].spec).toEqual({ schedule: "0 3 * * *", suspend: true });
+  await go("undo");
+  expect(db.objects["CronJob/dev/backup"].spec.suspend).toBe(false);
+});
+
+it("follows and syncs Argo CD", async () => {
+  expect(await go("list_gitops")).toContain("neither");
+  db.kinds = [crd("argoproj.io", "Application")];
+  setState({ apiResources: {} });
+  put({ kind: "Application", metadata: { name: "shop", namespace: "argocd", uid: "a" }, spec: { source: { repoURL: "https://bot:hunter22@git.example.com/shop", path: "k8s" }, syncPolicy: { automated: { prune: true } } }, status: { sync: { status: "OutOfSync" }, health: { status: "Healthy" }, resources: [{ kind: "ConfigMap", namespace: "shop", name: "old", requiresPruning: true }] } });
+  const list = await go("list_gitops", { only_problems: true });
+  expect(list).toContain("Application argocd/shop Healthy; OutOfSync");
+  expect(list).not.toContain("hunter22");
+  const on = { kind: "Application", namespace: "argocd", name: "shop" };
+  const call = testCall();
+  expect(await go("sync_gitops", on)).toContain('without "prune"');
+  expect(db.objects["Application/argocd/shop"].operation.sync).toEqual({});
+  await expect(go("sync_gitops", on)).rejects.toThrow("andamento");
+  delete db.objects["Application/argocd/shop"].operation;
+  await go("sync_gitops", { ...on, prune: true }, call);
+  expect(call.asked[0]).toContain("ConfigMap shop/old");
+  expect(call.asked[0]).not.toContain("hunter22");
+  expect(db.objects["Application/argocd/shop"].operation.sync).toEqual({ prune: true });
+  await go("pause_gitops", { ...on, pause: true });
+  expect(db.objects["Application/argocd/shop"].spec.syncPolicy.automated).toEqual({ prune: true, enabled: false });
+  await go("undo");
+  expect(db.objects["Application/argocd/shop"].spec.syncPolicy.automated).toEqual({ prune: true });
+  db.oldArgo = true;
+  await expect(go("pause_gitops", { ...on, pause: true })).rejects.toThrow("versão do Argo CD");
+  await expect(go("sync_gitops", { kind: "deploy", namespace: "dev", name: "web" })).rejects.toThrow("not of Argo CD or Flux");
+});
+
+it("asks Flux to look at the source too", async () => {
+  db.kinds = [crd("kustomize.toolkit.fluxcd.io", "Kustomization"), crd("source.toolkit.fluxcd.io", "GitRepository")];
+  put({ kind: "GitRepository", metadata: { name: "repo", namespace: "flux-system", uid: "g" }, spec: { url: "https://git.example.com/x" } });
+  put({ kind: "Kustomization", metadata: { name: "apps", namespace: "flux-system", uid: "k" }, spec: { sourceRef: { kind: "GitRepository", name: "repo" } } });
+  const on = { kind: "Kustomization", namespace: "flux-system", name: "apps" };
+  await go("list_gitops");
+  await go("sync_gitops", on);
+  for (const k of ["Kustomization/flux-system/apps", "GitRepository/flux-system/repo"]) expect(db.objects[k].metadata.annotations["reconcile.fluxcd.io/requestedAt"]).toBeTruthy();
+  await go("pause_gitops", { ...on, pause: true });
+  await expect(go("sync_gitops", on)).rejects.toThrow("suspenso");
+});
+
+it("estimates the costs with the prices of the cluster", async () => {
+  put({ kind: "Pod", metadata: { name: "web-1", namespace: "dev", uid: "p" }, spec: { nodeName: "n", containers: [{ resources: { requests: { cpu: "2", memory: "1Gi" } } }] }, status: { phase: "Running" } });
+  put({ kind: "Node", metadata: { name: "n", uid: "n" }, status: { capacity: { cpu: "4", memory: "8Gi" } } });
+  expect(await go("view_costs")).toContain("examples");
+  await expect(go("set_cost_prices", { currency: "BRL" })).rejects.toThrow("three prices");
+  await go("set_cost_prices", { currency: "BRL", core: 100, memory_gib: 10, disk_gib: 1 });
+  const text = (await go("view_costs", { by: "workload" })).replace(/\u00a0/g, " ");
+  expect(text).toContain("Nodes: R$ 480, of which R$ 270 nobody");
+  expect(text).toContain("Pod dev/web-1: R$ 210, not used now R$ 150; 1 pod(s), cpu 500m used of 2 reserved");
+  await go("undo");
+  expect(db.settings.contextPrices).toEqual({});
 });

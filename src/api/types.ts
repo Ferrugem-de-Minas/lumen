@@ -102,8 +102,18 @@ export interface Settings {
   promptLogin: string[];
   /** cluster -> Prometheus with the CPU and memory history. */
   contextMetrics: Record<string, MetricsSource>;
+  /** cluster -> prices of the costs page. */
+  contextPrices: Record<string, CostPrices>;
   /** Image of the temporary container that opens the files of pods without a shell. */
   debugImage: string;
+}
+
+/** Per month: a core, a GiB of memory and a GiB of disk. */
+export interface CostPrices {
+  currency: string;
+  cpu: number;
+  memory: number;
+  storage: number;
 }
 
 export interface SshBastion {

@@ -608,3 +608,7 @@ button.chip.facet { cursor: pointer; }
 .drawer .history-charts { grid-template-columns: 1fr; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .form-grid > h3 { margin: 6px 0 -4px; }
+
+.costs-stats { margin-bottom: 14px; }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cost-of, .manual-sync { margin-left: 8px; white-space: nowrap; }

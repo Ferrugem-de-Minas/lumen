@@ -19,6 +19,8 @@ import { OverviewView } from "./features/clusters/OverviewView";
 import { ResourceView } from "./features/resources/ResourceView";
 import { DetailDrawer } from "./features/resources/DetailDrawer";
 import { HelmChartsView, HelmReleasesView } from "./features/helm/HelmViews";
+import { GitopsView } from "./features/gitops/GitopsView";
+import { CostsView } from "./features/costs/CostsView";
 import { PortForwardsView } from "./features/forwards/PortForwardsView";
 import { McpHost } from "./mcp/McpHost";
 import { MonitorHost } from "./features/monitor/MonitorHost";
@@ -92,6 +94,10 @@ function Content() {
       return <OverviewView />;
     case "pod-monitor":
       return <PodMonitorView />;
+    case "costs":
+      return <CostsView />;
+    case "gitops":
+      return <GitopsView />;
     case "helm-releases":
       return <HelmReleasesView />;
     case "helm-charts":

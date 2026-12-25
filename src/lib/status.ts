@@ -47,7 +47,7 @@ export function podReady(p: KObject): string {
 }
 
 export function conditionTone(c: { type: string; status: string }): Tone {
-  const positive = ["Ready", "Available", "Progressing", "Complete", "Initialized", "PodScheduled", "ContainersReady", "Established", "NamesAccepted"];
+  const positive = ["Ready", "Available", "Progressing", "Complete", "Initialized", "PodScheduled", "ContainersReady", "Established", "NamesAccepted", "Healthy", "Released", "TestSuccess", "ArtifactInStorage", "SourceVerified"];
   if (positive.includes(c.type)) return c.status === "True" ? "ok" : "bad";
   return c.status === "True" ? "bad" : "ok";
 }

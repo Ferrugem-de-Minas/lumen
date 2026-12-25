@@ -51,6 +51,12 @@ A interface segue o idioma do sistema: português ou inglês.
   a rollout), com lista dos forwards ativos.
 - **Helm**: releases (values, manifest, notas, histórico com rollback, desinstalar, atualizar
   values), repositórios, busca e instalação de charts.
+- **Argo CD e Flux** numa página só: Applications, Kustomizations, HelmReleases e origens com o status, a revisão e o
+  que deu errado, os problemas primeiro. Dá para sincronizar na hora, remover o que saiu da origem (ele lista o que vai)
+  e parar ou retomar a sincronização automática. Só conversa com o cluster, então não pede endereço nem login do Argo CD.
+- **Custos**: quanto cada namespace e workload custa por mês, quanto está reservado e sem uso, os discos que nenhum pod
+  monta e a parte dos nós que está ociosa. Nada para instalar: usa os requests, o metrics-server e os preços que você
+  define para cada cluster. É uma estimativa do que está rodando agora, não a sua fatura.
 - **Métricas** pelo metrics-server: visão geral do cluster (uso vs. requests/limits), CPU e
   memória por nó e por pod.
 - **Histórico de um Prometheus**: aponte o cluster para o endereço de um Prometheus, Mimir, Thanos ou Grafana Cloud, ou

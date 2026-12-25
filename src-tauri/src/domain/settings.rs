@@ -45,6 +45,15 @@ impl Default for SsoProfile {
     }
 }
 
+/// Preços por mês, para a tela de custos: um núcleo, um GiB de memória e um GiB de disco.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CostPrices {
+    pub currency: String,
+    pub cpu: f64,
+    pub memory: f64,
+    pub storage: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -76,6 +85,8 @@ pub struct Settings {
     pub prompt_login: Vec<String>,
     /// contexto (id) -> Prometheus de onde vem o histórico de CPU e memória.
     pub context_metrics: BTreeMap<String, MetricsSource>,
+    /// contexto (id) -> preços da tela de custos.
+    pub context_prices: BTreeMap<String, CostPrices>,
     /// Imagem do container temporário que abre os arquivos de pods sem shell.
     pub debug_image: String,
 }
@@ -102,6 +113,7 @@ impl Default for Settings {
             context_ssh: BTreeMap::new(),
             prompt_login: vec![],
             context_metrics: BTreeMap::new(),
+            context_prices: BTreeMap::new(),
             debug_image: "docker.io/library/busybox:1.37".into(),
         }
     }

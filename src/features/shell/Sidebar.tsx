@@ -5,6 +5,7 @@ import { contextLabel, useStore } from "../../state/store";
 import { NAV, RESOURCES } from "../resources/catalog";
 import { navigate } from "../../services/navigation";
 import type { DiscoveredResource } from "../../api/types";
+import { gitopsRefs } from "../../lib/gitops";
 import { avatarColor, initials } from "../../lib/avatar";
 
 const BUILTIN_GROUPS = new Set(["", "apps", "batch", "autoscaling", "policy", "networking.k8s.io", "storage.k8s.io", "rbac.authorization.k8s.io", "apiextensions.k8s.io", "scheduling.k8s.io", "discovery.k8s.io", "events.k8s.io", "metrics.k8s.io", "coordination.k8s.io", "node.k8s.io", "certificates.k8s.io", "admissionregistration.k8s.io", "apiregistration.k8s.io", "authentication.k8s.io", "authorization.k8s.io", "flowcontrol.apiserver.k8s.io", "resource.k8s.io", "storagemigration.k8s.io", "internal.apiserver.k8s.io"]);
@@ -56,7 +57,7 @@ export function Sidebar() {
         <input placeholder={tr("Filtrar menu", "Filter menu")} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="side-scroll">
-        {NAV.map((g) => {
+        {NAV.filter((g) => g.title !== "GitOps" || gitopsRefs(apiRes).length > 0).map((g) => {
           const items = g.items.filter((i) => match(i.title) || match(g.title));
           if (!items.length) return null;
           const open = !collapsed[g.title] || !!f;
